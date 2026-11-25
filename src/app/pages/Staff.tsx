@@ -8,6 +8,8 @@ import sophieHeadshot from "../../assets/sophie-headshot.webp";
 import avaHeadshot from "../../assets/ava-headshot.webp";
 import jennaHeadshot from "../../assets/jenna-headshot.webp";
 import kelseyHeadshot from "../../assets/kelsey-headshot.webp";
+import brandonHeadshot from "../../assets/brandon-headshot.webp";
+import effyHeadshot from "../../assets/effy-headshot.webp";
 
 type Founder = {
   name: string;
@@ -69,18 +71,18 @@ const FOUNDERS: Founder[] = [
 
 const TEAM: TeamMember[] = [
   {
-    name: "Kelsey Kushnir",
-    role: "Mentor",
-    headshot: kelseyHeadshot,
-    instagram: "@kelseykushnir",
-    bio: "Kelsey Kushnir is a professional choreographer and performer based in New York City dedicated to creating meaningful work through movement, storytelling, and emotional connection. A graduate of West Chester University with a Bachelor of Science in Psychology and a minor in Dance Performance, she brings a multidisciplinary perspective to her artistry. Kelsey has worked with choreographers, directors, and mentors such as Chryssie Whitehead, Theresa Stone, Gable Couch, Devin Richey, Gabi Roller, and more. As a choreographer, Kelsey has developed work for both stage and screen where she recently launched “Project Mixtape” and had her choreography featured at Steps on Broadway. Kelsey strives to create work that is honest, collaborative, and emotionally driven, while encouraging performers to find deeper connection and confidence within their movement and storytelling.",
-  },
-  {
     name: "Jenna Wolfe",
     role: "Mentor",
     headshot: jennaHeadshot,
     instagram: "@jennapwolfe",
     bio: "Jenna Wolfe is a performing arts educator and choreographer with a love for storytelling. A graduate of Sacred Heart University, Jenna studied within the Dance Company, trained internationally, choreographed for student showcases, and completed her dance minor. She trained at the World Dance Movement intensive, performing in 3 full length pieces in Puglia, Italy. Jenna continued her training at Broadway Dance Center’s Professional Semester under Kendrick Samuels, Mishay Petronelli, Reed Luplau, Ebony Johnson, Miles Keeney, and more. As a mentor, Jenna took on the role of proapprentice in Ali Koinoglou’s Koin & Co Season 10. Her credits include Fox Sports, Choreographer’s Carnival (LA & NYC), Leg Up on Life at Sony Hall, and Young Choreographer’s Festival at Symphony Space. Whether teaching recreational or competitive dance, Jenna prioritizes a healthy environment where dancers can leave embarrassment at the door and explore new movement with their full commitment and curiosity.",
+  },
+  {
+    name: "Ava Fischetti",
+    role: "Mentor",
+    headshot: avaHeadshot,
+    instagram: "@avafischetti",
+    bio: "Ava Fischetti is a dancer, teacher, and choreographer specializing in hip hop and contemporary. Originally from Long Island, New York, Ava trained competitively in all styles of dance at Broadway Dance Academy and was a member of the Massapequa Chiefettes competitive dance team. She is currently a Pre-PA at the University of Tampa, where she serves as Co-Captain of the Hip Hop dance team, Unified Dance Crew. Ava has choreographed numerous routines for the team, including their 2026 College Classic Nationals routine, which earned 2nd Place in the Division II Hip Hop category. She also performs at university athletic and campus events. Additionally, she served as the hip hop instructor at Lux Dance Collective in Tampa where she trains students of all age groups. Ava is passionate about helping dancers build confidence, gain experience, and develop a genuine love for dance in a positive and encouraging environment.",
   },
   {
     name: "Sophie Savelli",
@@ -90,11 +92,25 @@ const TEAM: TeamMember[] = [
     bio: "Sophie Savelli is a New York City based dancer, teacher, and choreographer who specializes in contemporary, jazz, street fusion, and rhythm tap. Originally from Cleveland, Sophie trained extensively in all forms of dance at her family's dance studio, and began teaching there and at several other studios in North East Ohio before relocating to NYC to attend the Conservatory at Steps on Broadway. She's been a featured performer and dance captain at Cedar Point, has performed at the 24th and 25th annual Choreographer's Carnival, has appeared in concept videos for multiple choreographers in New York, was seen as a guest artist in Tulsa Ballet's \"Strictly Gershwin\", and recently studied choreography under Doug Varone in his workshop hosted at Juilliard. Sophie is also a member of the Dig Tap Society, a tap dance company that performs internationally.",
   },
   {
-    name: "Ava Fischetti",
+    name: "Kelsey Kushnir",
     role: "Mentor",
-    headshot: avaHeadshot,
-    instagram: "@avafischetti",
-    bio: "Ava Fischetti is a dancer, teacher, and choreographer specializing in hip hop and contemporary. Originally from Long Island, New York, Ava trained competitively in all styles of dance at Broadway Dance Academy and was a member of the Massapequa Chiefettes competitive dance team. She is currently a Pre-PA at the University of Tampa, where she serves as Co-Captain of the Hip Hop dance team, Unified Dance Crew. Ava has choreographed numerous routines for the team, including their 2026 College Classic Nationals routine, which earned 2nd Place in the Division II Hip Hop category. She also performs at university athletic and campus events. Additionally, she served as the hip hop instructor at Lux Dance Collective in Tampa where she trains students of all age groups. Ava is passionate about helping dancers build confidence, gain experience, and develop a genuine love for dance in a positive and encouraging environment.",
+    headshot: kelseyHeadshot,
+    instagram: "@kelseykushnir",
+    bio: "Kelsey Kushnir is a professional choreographer and performer based in New York City dedicated to creating meaningful work through movement, storytelling, and emotional connection. A graduate of West Chester University with a Bachelor of Science in Psychology and a minor in Dance Performance, she brings a multidisciplinary perspective to her artistry. Kelsey has worked with choreographers, directors, and mentors such as Chryssie Whitehead, Theresa Stone, Gable Couch, Devin Richey, Gabi Roller, and more. As a choreographer, Kelsey has developed work for both stage and screen where she recently launched “Project Mixtape” and had her choreography featured at Steps on Broadway. Kelsey strives to create work that is honest, collaborative, and emotionally driven, while encouraging performers to find deeper connection and confidence within their movement and storytelling.",
+  },
+  {
+    name: "Brandon Nalbantoglu",
+    role: "Mentor",
+    headshot: brandonHeadshot,
+    instagram: "@brandon.nalbantoglu",
+    bio: "Brandon Nalbantoglu is a passionate dancer and storyteller who began his journey in the competitive dance world. He continued his training at the CLI Conservatory, working closely with influential artists such as Teddy Forance, Talia Favia, Candace Brown, Theresa Stone, and many more who helped shape his voice and perspective as a mover. Now a choreographer and educator, Brandon is dedicated to helping dancers discover themselves through movement, blending technique and textures with emotional authenticity in every class he teaches. Brandon also is a part of HMG the company, a Los Angeles based company, he travels to perform in films and creative projects, continuing to grow as both an artist and collaborator.",
+  },
+  {
+    name: "Effy Jo Neumann",
+    role: "Mentor",
+    headshot: effyHeadshot,
+    instagram: "@effyjo",
+    bio: "Effy Jo Neumann is a New York City based dancer, choreographer, and dance educator. She holds a B.A. in Dance and Psychology from Barnard College of Columbia University. Her performance credits include works by renowned choreographers Candace Brown, Jennifer Archibald, and Bo Park, as well as performances at Lincoln Center, Symphony Space, and New York Live Arts. Specializing in jazz, hip hop, and contemporary, Effy Jo has extensive experience working with dancers of all ages and skill levels. She teaches dance in public and private schools throughout New York City and coaches dance and cheerleading teams. She also choreographs for several dance studios, creating award winning competition routines. Her teaching approach emphasizes creativity and confidence while fostering an energetic, inclusive, and supportive environment where dancers can grow and express themselves through movement.",
   },
 ];
 
