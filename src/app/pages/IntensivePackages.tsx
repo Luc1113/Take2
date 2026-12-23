@@ -20,9 +20,9 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "../components/u
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../components/ui/hover-card";
 import { SubmitSchedule } from "../components/SubmitSchedule";
 import { blockBox, DAY_END, DAY_START, formatTime, GRID_HEIGHT, TIME_STEP } from "../../lib/calendar";
-import { categoryColor, type Course, type Level } from "../../lib/content";
+import { colorBar, type Course, type Level } from "../../lib/content";
 import { DAYS, type Day, type PlanItem } from "../../lib/schedule";
-import { useCopy, useCourses } from "../../lib/useContent";
+import { useCatalog, useCopy } from "../../lib/useContent";
 
 const DESKTOP_TIP_KEY = "take-2-class-builder-desktop-tip-dismissed";
 let desktopTipShownThisSession = false;
@@ -76,7 +76,8 @@ const NO_COURSES: Course[] = [];
 
 export function IntensivePackages() {
   const copy = useCopy();
-  const { data: courses, failed: coursesFailed, retry: retryCourses } = useCourses();
+  const { data: catalog, failed: coursesFailed, retry: retryCourses } = useCatalog();
+  const courses = catalog?.courses;
   const curriculum = courses ?? NO_COURSES;
   const [showSubmit, setShowSubmit] = useState(false);
   const [level, setLevel] = useState<Level | "All">("All");
@@ -169,7 +170,7 @@ export function IntensivePackages() {
     () => ["All", ...Array.from(new Set(curriculum.map((item) => item.category)))],
     [curriculum],
   );
-  const colorOf = (name: string) => categoryColor(name, categories);
+  const colorOf = (name: string) => colorBar(catalog?.categories.find((item) => item.name === name)?.color);
   const emptyListMessage = coursesFailed ? (
     <>Classes didn&apos;t load. <button type="button" onClick={retryCourses} className="text-red-400 underline underline-offset-4">Try again</button></>
   ) : !courses ? "Loading classes..." : "No classes match those filters.";

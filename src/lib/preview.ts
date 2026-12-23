@@ -1,8 +1,8 @@
 import type { CopyText } from "./copy";
-import type { Course, General, StaffMember } from "./content";
+import type { Catalog, General, StaffMember } from "./content";
 
 /** Unsaved edits. The admin puts them on its own window, and the page inside its preview frame reads them from there. */
-export type Draft = { staff?: StaffMember[]; courses?: Course[]; general?: General; copy?: CopyText };
+export type Draft = { staff?: StaffMember[]; catalog?: Catalog; general?: General; copy?: CopyText };
 declare global {
   interface Window { take2Draft?: Draft }
 }

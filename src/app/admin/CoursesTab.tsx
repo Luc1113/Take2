@@ -2,44 +2,41 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, FolderPlus, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { publishRecords } from "../../lib/adminApi";
 import {
-  ALL_LEVELS, arrangeCourses, categoryColor, cleanCategory, cleanCourse, diffRecords, listCategories, moveWithinGroup, type Course, type CourseInput,
+  ALL_LEVELS, arrangeCourses, cleanCategory, cleanCourse, colorBar, COLORS, diffRecords, freeColor, listCategories, moveWithinGroup,
+  type Catalog, type Category, type ColorId, type Course, type CourseInput,
 } from "../../lib/content";
-import { fetchDocument } from "../../lib/firestoreRest";
-import { readCourses } from "../../lib/useContent";
+import { readCatalog } from "../../lib/useContent";
 import { DraftPage, useDraft } from "./draft";
 import { EditorModal, Empty, Field, iconButton, inputStyle, primaryButton, quietButton } from "./ui";
 
-/** Categories are saved on their own as well, so one can exist before it has any courses. */
-type Catalog = { courses: Course[]; categories: string[] };
-const read = async (): Promise<Catalog> => {
-  const [courses, saved] = await Promise.all([readCourses(), fetchDocument<{ categories: string[] }>("site/courses")]);
-  return { courses, categories: listCategories(saved?.categories ?? [], courses) };
-};
 const publish = (before: Catalog, after: Catalog) =>
   publishRecords("courses", diffRecords(before.courses, after.courses), { categories: after.categories });
 
 const NEW_CATEGORY = "\n new"; // Can't match a real name, because names have their spaces tidied.
-type Naming = { rename?: string; moveIn?: Course };
+type CategoryTask = { edit?: Category; moveIn?: Course };
 
 export function CoursesTab() {
-  const draft = useDraft(read, publish);
+  const draft = useDraft(readCatalog, publish);
   const [editing, setEditing] = useState<{ course?: Course; category?: string } | null>(null);
-  const [naming, setNaming] = useState<Naming | null>(null);
+  const [task, setTask] = useState<CategoryTask | null>(null);
   const [query, setQuery] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const { courses, categories } = draft.value ?? { courses: [], categories: [] };
-  const inUse = listCategories([], courses);
+  const names = categories.map((category) => category.name);
   const search = query.trim().toLowerCase();
   const visible = categories
-    .map((name) => ({ name, items: courses.filter((course) => course.category === name && `${course.name} ${name} ${course.description}`.toLowerCase().includes(search)) }))
+    .map((category) => ({
+      ...category, category, isUsed: courses.some((course) => course.category === category.name),
+      items: courses.filter((course) => course.category === category.name && `${course.name} ${course.category} ${course.description}`.toLowerCase().includes(search)),
+    }))
     .filter((group) => group.items.length || !search);
 
-  const change = (nextCourses: Course[], nextCategories = categories) => {
+  const change = (nextCourses: Course[], nextCategories: Category[] = categories) => {
     const all = listCategories(nextCategories, nextCourses);
     draft.change({ courses: arrangeCourses(nextCourses, all), categories: all });
   };
   /** Goes after the courses already in that category. */
-  const moveTo = (course: Course, category: string, nextCategories = categories) => {
+  const moveTo = (course: Course, category: string, nextCategories: Category[] = categories) => {
     change([...courses.filter((item) => item.id !== course.id), { ...course, category }], nextCategories);
     setAnnouncement(`${course.name} moved to ${category}.`);
   };
@@ -52,19 +49,19 @@ export function CoursesTab() {
     else change(courses.map((course) => (course.id === before.id ? { ...course, ...input } : course)));
     setEditing(null);
   };
-  const handleCategory = (name: string) => {
-    const { rename, moveIn } = naming ?? {};
-    if (rename) change(courses.map((course) => (course.category === rename ? { ...course, category: name } : course)), categories.map((item) => (item === rename ? name : item)));
-    else if (moveIn) moveTo(moveIn, name, [...categories, name]);
-    else change(courses, [...categories, name]);
-    setNaming(null);
+  const handleCategory = (category: Category) => {
+    const { edit, moveIn } = task ?? {};
+    if (edit) change(courses.map((course) => (course.category === edit.name ? { ...course, category: category.name } : course)), categories.map((item) => (item === edit ? category : item)));
+    else if (moveIn) moveTo(moveIn, category.name, [...categories, category]);
+    else change(courses, [...categories, category]);
+    setTask(null);
   };
 
   return (
-    <DraftPage title="Courses" note="The classes people can add on Build Your Experience." draft={draft} pages={[{ label: "Build Your Experience", path: "/build-schedule/" }]} toPreview={(value) => ({ courses: value.courses })}>
+    <DraftPage title="Courses" note="The classes people can add on Build Your Experience." draft={draft} pages={[{ label: "Build Your Experience", path: "/build-schedule/" }]} toPreview={(catalog) => ({ catalog })}>
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={() => setEditing({})} className={primaryButton}><Plus className="h-4 w-4" />Add course</button>
-        <button type="button" onClick={() => { setQuery(""); setNaming({}); }} className={quietButton}><FolderPlus className="h-4 w-4" />Add category</button>
+        <button type="button" onClick={() => { setQuery(""); setTask({}); }} className={quietButton}><FolderPlus className="h-4 w-4" />Add category</button>
         <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/55" />
           <input type="search" aria-label="Search courses" placeholder="Search courses" value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputStyle} pl-10`} />
@@ -75,11 +72,11 @@ export function CoursesTab() {
       {visible.map((group) => (
         <section key={group.name} aria-label={group.name} className="mt-8">
           <div className="mb-2 flex items-center gap-3">
-            <span className={`h-5 w-1.5 shrink-0 ${inUse.includes(group.name) ? categoryColor(group.name, inUse) : "bg-white/30"}`} />
+            <span className={`h-5 w-1.5 shrink-0 ${colorBar(group.color)}`} />
             <h2 className="min-w-0 break-words text-xl font-medium">{group.name}</h2>
             <div className="flex">
-              <button type="button" aria-label={`Rename ${group.name}`} onClick={() => setNaming({ rename: group.name })} className={iconButton}><Pencil className="h-4 w-4" /></button>
-              {!inUse.includes(group.name) && <button type="button" aria-label={`Remove category ${group.name}`} onClick={() => change(courses, categories.filter((name) => name !== group.name))} className={iconButton}><Trash2 className="h-4 w-4" /></button>}
+              <button type="button" aria-label={`Edit category ${group.name}`} onClick={() => setTask({ edit: group.category })} className={iconButton}><Pencil className="h-4 w-4" /></button>
+              {!group.isUsed && <button type="button" aria-label={`Remove category ${group.name}`} onClick={() => change(courses, categories.filter((item) => item !== group.category))} className={iconButton}><Trash2 className="h-4 w-4" /></button>}
             </div>
           </div>
           {!group.items.length && (
@@ -99,11 +96,11 @@ export function CoursesTab() {
                   <select
                     aria-label={`Move ${course.name} (${course.category}) to another category`}
                     value=""
-                    onChange={(event) => (event.target.value === NEW_CATEGORY ? setNaming({ moveIn: course }) : moveTo(course, event.target.value))}
+                    onChange={(event) => (event.target.value === NEW_CATEGORY ? setTask({ moveIn: course }) : moveTo(course, event.target.value))}
                     className={`${inputStyle} mr-auto h-10! w-32! sm:mr-2`}
                   >
                     <option value="" disabled hidden>Move to...</option>
-                    {categories.filter((name) => name !== course.category).map((name) => <option key={name} value={name}>{name}</option>)}
+                    {names.filter((name) => name !== course.category).map((name) => <option key={name} value={name}>{name}</option>)}
                     <option value={NEW_CATEGORY}>New category...</option>
                   </select>
                   {!search && <>
@@ -118,27 +115,58 @@ export function CoursesTab() {
           </ul>
         </section>
       ))}
-      {editing && <CourseEditor course={editing.course} startIn={editing.category} categories={categories} onDone={handleCourse} onClose={() => setEditing(null)} />}
-      {naming && <CategoryEditor naming={naming} categories={categories} onDone={handleCategory} onClose={() => setNaming(null)} />}
+      {editing && <CourseEditor course={editing.course} startIn={editing.category} categories={names} onDone={handleCourse} onClose={() => setEditing(null)} />}
+      {task && <CategoryEditor task={task} categories={categories} onDone={handleCategory} onClose={() => setTask(null)} />}
     </DraftPage>
   );
 }
 
-function CategoryEditor({ naming, categories, onDone, onClose }: { naming: Naming; categories: string[]; onDone: (name: string) => void; onClose: () => void }) {
-  const start = naming.rename ?? "";
-  const [name, setName] = useState(start);
+function CategoryEditor({ task, categories, onDone, onClose }: { task: CategoryTask; categories: Category[]; onDone: (category: Category) => void; onClose: () => void }) {
+  const others = categories.filter((item) => item !== task.edit);
+  const [start] = useState<Category>(() => task.edit ?? { name: "", color: freeColor(others.map((item) => item.color)) });
+  const [name, setName] = useState(start.name);
+  const [color, setColor] = useState(start.color);
   const [error, setError] = useState<string>();
   const handleSubmit = () => {
-    const { value, error: found } = cleanCategory(name, categories.filter((item) => item !== naming.rename));
+    const { value, error: found } = cleanCategory(name, others.map((item) => item.name));
     setError(found);
-    if (!found) onDone(value);
+    if (!found) onDone({ name: value, color });
   };
   return (
-    <EditorModal title={naming.rename ? "Rename category" : "Add category"} submitLabel="Done" dirty={name !== start} onSubmit={handleSubmit} onClose={onClose}>
-      <Field label="Category name" error={error} hint={naming.moveIn && `${naming.moveIn.name} will move into it.`}>
+    <EditorModal title={task.edit ? "Edit category" : "Add category"} submitLabel="Done" dirty={name !== start.name || color !== start.color} onSubmit={handleSubmit} onClose={onClose}>
+      <Field label="Category name" error={error} hint={task.moveIn && `${task.moveIn.name} will move into it.`}>
         {(props) => <input {...props} value={name} onChange={(event) => { setName(event.target.value); setError(undefined); }} className={inputStyle} />}
       </Field>
+      <ColorPicker color={color} others={others} onChange={setColor} />
     </EditorModal>
+  );
+}
+
+function ColorPicker({ color, others, onChange }: { color: ColorId; others: Category[]; onChange: (color: ColorId) => void }) {
+  const usedBy = (id: ColorId) => others.filter((item) => item.color === id).map((item) => item.name).join(", ");
+  const groups = [
+    { label: "Not used yet", colors: COLORS.filter(({ id }) => !usedBy(id)) },
+    { label: "Already used", colors: COLORS.filter(({ id }) => usedBy(id)) },
+  ].filter((group) => group.colors.length);
+  const picked = COLORS.find(({ id }) => id === color);
+  return (
+    <fieldset>
+      <legend className="mb-1.5 font-medium">Color</legend>
+      <p aria-live="polite" className="text-white/75">{picked?.label}{usedBy(color) && `, also used by ${usedBy(color)}`}</p>
+      {groups.map((group) => (
+        <div key={group.label} className="mt-3">
+          <p className="mb-2 text-sm text-white/65">{group.label}</p>
+          <div className="flex flex-wrap gap-2.5">
+            {group.colors.map(({ id, label, bar }) => (
+              <label key={id} title={usedBy(id) ? `${label}, used by ${usedBy(id)}` : label} className="relative cursor-pointer">
+                <input type="radio" name="category-color" checked={id === color} onChange={() => onChange(id)} aria-label={usedBy(id) ? `${label}, used by ${usedBy(id)}` : label} className="peer sr-only" />
+                <span className={`block h-10 w-10 border-4 border-[#0e0e0e] outline-2 outline-transparent hover:outline-white/40 peer-checked:outline-white! ${bar}`} />
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+    </fieldset>
   );
 }
 
@@ -169,7 +197,7 @@ function CourseEditor({ course, startIn = "", categories, onDone, onClose }: { c
     <EditorModal title={course ? `Edit ${course.name}` : "Add course"} submitLabel="Done" dirty={JSON.stringify(form) !== JSON.stringify(start)} onSubmit={handleSubmit} onClose={onClose}>
       <Field label="Name" error={errors.name}>{(props) => <input {...props} value={form.name} onChange={(event) => set("name", event.target.value)} className={inputStyle} />}</Field>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Category" error={errors.category} hint={isNewCategory ? "Name the new category." : undefined}>{(props) => isNewCategory
+        <Field label="Category" error={errors.category} hint={isNewCategory ? "Name the new category. It gets a color that isn't used yet." : undefined}>{(props) => isNewCategory
           ? <input {...props} autoFocus={categories.length > 0} value={form.category} onChange={(event) => set("category", event.target.value)} className={inputStyle} />
           : (
             <select {...props} value={form.category} onChange={(event) => { const isNew = event.target.value === NEW_CATEGORY; setIsNewCategory(isNew); set("category", isNew ? "" : event.target.value); }} className={inputStyle}>

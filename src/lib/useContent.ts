@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { byOrder, type Course, type General, type StaffMember } from "./content";
+import { byOrder, listCategories, type Catalog, type Category, type Course, type General, type StaffMember } from "./content";
 import { copyOr, type CopyKey, type CopyText } from "./copy";
 import { fetchCollection, fetchDocument } from "./firestoreRest";
 import { previewDraft } from "./preview";
@@ -56,12 +56,17 @@ function useRemote<T>(key: string, draft: T | undefined, read: () => Promise<T>,
 }
 
 export const readStaff = async () => byOrder(await fetchCollection<StaffMember>("staff"));
-export const readCourses = async () => byOrder(await fetchCollection<Course>("courses"));
+/** Categories are saved on their own as well, so they can have a color and exist before they have any courses. */
+export async function readCatalog(): Promise<Catalog> {
+  const [stored, saved] = await Promise.all([fetchCollection<Course>("courses"), fetchDocument<{ categories: (Category | string)[] }>("site/courses")]);
+  const courses = byOrder(stored);
+  return { courses, categories: listCategories(saved?.categories ?? [], courses) };
+}
 export const readGeneral = () => fetchDocument<General>("site/general");
 export const readCopy = async () => (await fetchDocument<CopyText>("site/copy")) ?? {};
 
 export const useStaff = () => useRemote("staff", previewDraft()?.staff, readStaff);
-export const useCourses = () => useRemote("courses", previewDraft()?.courses, readCourses);
+export const useCatalog = () => useRemote("catalog", previewDraft()?.catalog, readCatalog);
 export const useGeneral = () => useRemote<General | null>("general", previewDraft()?.general, readGeneral, true);
 
 export function useCopy() {

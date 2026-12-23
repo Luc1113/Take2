@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  arrangeCourses, categoryColor, cleanCategory, cleanCourse, cleanGeneral, cleanInstagram, cleanStaff, diffRecords, eventLabels, grouped, isEventUpcoming, listCategories, recentDays,
+  arrangeCourses, cleanCategory, cleanCourse, cleanGeneral, cleanInstagram, cleanStaff, diffRecords, eventLabels, freeColor, grouped, isEventUpcoming, listCategories, recentDays,
   moveWithinGroup, newYorkDay, newYorkTime, richParagraphs, type General,
 } from "./content.ts";
 
@@ -71,10 +71,18 @@ test("moving stays inside the group", () => {
   assert.deepEqual(grouped(list, (item) => item.g).map((group) => group.items.length), [2, 1]);
 });
 
-test("new categories get different colors", () => {
-  const all = ["Hip Hop", "Jazz", "Tap"];
-  assert.equal(categoryColor("Hip Hop", all), "bg-red-600");
-  assert.notEqual(categoryColor("Jazz", all), categoryColor("Tap", all));
+test("a new category gets a color no other category has", () => {
+  let categories = listCategories([], ["Hip Hop", "Contemporary", "Movement Quality", "Camera Work", "Art of Taking Class", "Mindfulness", "Seminar", "Fusion"].map((category) => ({ category })));
+  assert.equal(categories[0].color, "red");
+  for (let count = 1; count <= 8; count++) categories = listCategories([...categories, `New ${count}`], []);
+  assert.equal(new Set(categories.map((item) => item.color)).size, 16);
+  assert.ok(freeColor(categories.map((item) => item.color))); // All 16 taken: still gets one.
+});
+
+test("chosen colors stick, and an original color someone else took isn't reused", () => {
+  assert.deepEqual(listCategories([{ name: "Tap", color: "red" }], [{ category: "Hip Hop" }]).map((item) => item.color === "red"), [true, false]);
+  assert.deepEqual(listCategories([{ name: "Hip Hop", color: "sky" }, { name: "Tap", color: "sky" }], []), [{ name: "Hip Hop", color: "sky" }, { name: "Tap", color: "sky" }]);
+  assert.notEqual(listCategories([{ name: "Odd", color: "plaid" as never }], [])[0].color, "plaid");
 });
 
 test("only changed records are saved, and removed ones deleted", () => {
@@ -88,14 +96,14 @@ test("recent days end today in New York and cross month ends", () => {
 });
 
 test("categories keep their saved order, and unsaved ones follow", () => {
-  assert.deepEqual(listCategories(["Tap", "Hip Hop"], [{ category: "Hip Hop" }, { category: "Jazz" }, { category: "Jazz" }]), ["Tap", "Hip Hop", "Jazz"]);
+  assert.deepEqual(listCategories(["Tap", "Hip Hop"], [{ category: "Hip Hop" }, { category: "Jazz" }, { category: "Jazz" }]).map((item) => item.name), ["Tap", "Hip Hop", "Jazz"]);
   assert.deepEqual(listCategories([], []), []);
 });
 
 test("a course moved to another category lands at its end, and everything is renumbered", () => {
   const course = (id: string, category: string, order: number) => ({ id, category, order, name: id, levels: [], duration: 60, description: "" });
   const moved = [course("a", "Two", 0), course("b", "One", 1), course("c", "Two", 2)];
-  assert.deepEqual(arrangeCourses(moved, ["One", "Empty", "Two"]).map((item) => `${item.id}${item.order}`), ["b0", "a1", "c2"]);
+  assert.deepEqual(arrangeCourses(moved, [{ name: "One" }, { name: "Empty" }, { name: "Two" }]).map((item) => `${item.id}${item.order}`), ["b0", "a1", "c2"]);
 });
 
 test("category names are tidied and can't repeat", () => {

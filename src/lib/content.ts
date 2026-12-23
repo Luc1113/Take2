@@ -138,13 +138,56 @@ export function grouped<T>(items: T[], groupOf: (item: T) => string): { name: st
   return [...groups].map(([name, list]) => ({ name, items: list }));
 }
 
-/** Every category: the saved ones in their own order, then any a course uses that isn't saved yet. */
-export const listCategories = (saved: string[], courses: { category: string }[]) =>
-  [...new Set([...saved, ...courses.map((course) => course.category)])];
+/** The colors a category can have, in the order they're offered. */
+export const COLORS = [
+  { id: "red", label: "Red", bar: "bg-red-600" }, { id: "orange", label: "Orange", bar: "bg-orange-500" },
+  { id: "amber", label: "Amber", bar: "bg-amber-500" }, { id: "yellow", label: "Yellow", bar: "bg-yellow-300" },
+  { id: "lime", label: "Lime", bar: "bg-lime-400" }, { id: "green", label: "Green", bar: "bg-emerald-500" },
+  { id: "teal", label: "Teal", bar: "bg-teal-500" }, { id: "cyan", label: "Cyan", bar: "bg-cyan-500" },
+  { id: "sky", label: "Light blue", bar: "bg-sky-300" }, { id: "blue", label: "Blue", bar: "bg-blue-500" },
+  { id: "indigo", label: "Indigo", bar: "bg-indigo-700" }, { id: "violet", label: "Violet", bar: "bg-violet-500" },
+  { id: "magenta", label: "Magenta", bar: "bg-fuchsia-500" }, { id: "pink", label: "Pink", bar: "bg-pink-500" },
+  { id: "peach", label: "Peach", bar: "bg-orange-200" }, { id: "white", label: "White", bar: "bg-white" },
+] as const;
+export type ColorId = (typeof COLORS)[number]["id"];
+export type Category = { name: string; color: ColorId };
+export type Catalog = { courses: Course[]; categories: Category[] };
+
+const ORIGINAL_COLORS: Record<string, ColorId> = {
+  "Hip Hop": "red", Contemporary: "violet", "Movement Quality": "amber", "Camera Work": "cyan",
+  "Art of Taking Class": "green", Mindfulness: "pink", Seminar: "blue", Fusion: "teal",
+};
+/** What a new category gets first: the colors the original eight don't use. */
+const NEW_COLORS: ColorId[] = ["orange", "lime", "magenta", "white", "sky", "yellow", "indigo", "peach"];
+
+/** A color no category has. Once all of them are taken, one of the least used. */
+export function freeColor(taken: (ColorId | undefined)[]): ColorId {
+  const uses = (id: ColorId) => taken.filter((color) => color === id).length;
+  return [...NEW_COLORS, ...Object.values(ORIGINAL_COLORS)].sort((a, b) => uses(a) - uses(b))[0];
+}
+
+/** Every category: the saved ones in their own order, then any a course uses that isn't saved yet. Each one has a color. */
+export function listCategories(saved: (Category | string)[], courses: { category: string }[]): Category[] {
+  const colors = new Map<string, ColorId | undefined>();
+  for (const item of saved) {
+    const { name, color } = typeof item === "string" ? { name: item, color: undefined } : item;
+    colors.set(name, COLORS.find(({ id }) => id === color)?.id);
+  }
+  for (const { category } of courses) if (!colors.has(category)) colors.set(category, undefined);
+  const isTaken = (color: ColorId) => [...colors.values()].includes(color);
+  for (const [name, color] of colors) {
+    const original = ORIGINAL_COLORS[name];
+    if (!color && original && !isTaken(original)) colors.set(name, original);
+  }
+  for (const [name, color] of colors) if (!color) colors.set(name, freeColor([...colors.values()]));
+  return [...colors].map(([name, color]) => ({ name, color: color! }));
+}
+
+export const colorBar = (color: ColorId | undefined) => COLORS.find(({ id }) => id === color)?.bar ?? "bg-white/30";
 
 /** Puts courses in category order and numbers them. Within a category they keep the order they had. */
-export const arrangeCourses = (courses: Course[], categories: string[]): Course[] =>
-  categories.flatMap((name) => courses.filter((course) => course.category === name)).map((course, order) => ({ ...course, order }));
+export const arrangeCourses = (courses: Course[], categories: { name: string }[]): Course[] =>
+  categories.flatMap(({ name }) => courses.filter((course) => course.category === name)).map((course, order) => ({ ...course, order }));
 
 /** Checks a category name. `others` are the names already taken. */
 export function cleanCategory(input: string, others: string[]): { value: string; error?: string } {
@@ -165,25 +208,6 @@ export function moveWithinGroup<T extends { id: string }>(items: T[], id: string
   const next = [...items];
   [next[from], next[to]] = [next[to], next[from]];
   return next;
-}
-
-const KNOWN_COLORS: Record<string, string> = {
-  "Hip Hop": "bg-red-600",
-  Contemporary: "bg-violet-500",
-  "Movement Quality": "bg-amber-500",
-  "Camera Work": "bg-cyan-500",
-  "Art of Taking Class": "bg-emerald-500",
-  Mindfulness: "bg-pink-500",
-  Seminar: "bg-blue-500",
-  Fusion: "bg-teal-500",
-};
-const SPARE_COLORS = ["bg-orange-500", "bg-lime-500", "bg-fuchsia-500", "bg-sky-500", "bg-yellow-400", "bg-rose-400"];
-
-/** New categories get their own color without anyone having to pick one. */
-export function categoryColor(category: string, allCategories: string[]) {
-  if (KNOWN_COLORS[category]) return KNOWN_COLORS[category];
-  const added = allCategories.filter((name) => !KNOWN_COLORS[name]);
-  return SPARE_COLORS[Math.max(0, added.indexOf(category)) % SPARE_COLORS.length];
 }
 
 /** What to save and delete to turn one list of records into another. */
