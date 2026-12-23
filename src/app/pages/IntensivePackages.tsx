@@ -20,7 +20,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "../components/u
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../components/ui/hover-card";
 import { SubmitSchedule } from "../components/SubmitSchedule";
 import { blockBox, DAY_END, DAY_START, formatTime, GRID_HEIGHT, TIME_STEP } from "../../lib/calendar";
-import { colorBar, type Course, type Level } from "../../lib/content";
+import { colorBar, grouped, type Course, type Level } from "../../lib/content";
 import { DAYS, type Day, type PlanItem } from "../../lib/schedule";
 import { useCatalog, useCopy } from "../../lib/useContent";
 
@@ -188,6 +188,8 @@ export function IntensivePackages() {
       return matchesLevel && matchesCategory && matchesQuery;
     });
   }, [category, curriculum, level, query]);
+
+  const classGroups = useMemo(() => grouped(filteredClasses, (course) => course.category), [filteredClasses]);
 
   const totalMinutes = schedule.reduce((total, item) => {
     return total + (curriculum.find((course) => course.id === item.classId)?.duration ?? 0);
@@ -576,33 +578,39 @@ export function IntensivePackages() {
               </select>
             </label>
 
-            <div className="mt-5 space-y-2.5">
-              {filteredClasses.map((course) => {
-                const isScheduled = schedule.some((item) => item.classId === course.id);
-                return (
-                  <article key={course.id} className="grid min-h-32 grid-cols-[minmax(0,1fr)_36px] gap-3 rounded-lg border border-white/15 bg-[linear-gradient(115deg,#111,#080808)] p-2.5">
-                    <div className="min-w-0 py-1">
-                      <p className="truncate text-[9px] font-bold uppercase tracking-[0.16em] text-red-400">{course.category}</p>
-                      <h2 className="mt-1 font-['Oswald'] text-xl leading-tight text-white">{course.name}</h2>
-                      <p className="mt-1.5 flex items-center gap-1 text-[9px] text-white/45"><Clock3 className="h-3 w-3" /> {course.duration} min · {course.levels.join(" / ")}</p>
-                      <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-white/45">{course.description}</p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={`Add ${course.name} to your week`}
-                      onClick={() => {
-                        setSchedulingId(course.id);
-                        setSelectedClassLevels([course.levels[0]]);
-                        setSelectedDay(mobileDay);
-                        setMobileSheet("class");
-                      }}
-                      className={`mt-1 grid h-8 w-8 place-items-center rounded-full border transition active:scale-95 ${isScheduled ? "border-emerald-500/70 text-emerald-400" : "border-red-500 text-white"}`}
-                    >
-                      {isScheduled ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                    </button>
-                  </article>
-                );
-              })}
+            <div className="mt-6 space-y-7">
+              {classGroups.map((group) => (
+                <section key={group.name}>
+                  <h2 className="mb-3 flex items-center gap-3 text-xl font-medium"><span className={`h-5 w-1.5 shrink-0 ${colorOf(group.name)}`} />{group.name}</h2>
+                  <div className="space-y-2.5">
+                    {group.items.map((course) => {
+                    const isScheduled = schedule.some((item) => item.classId === course.id);
+                    return (
+                      <article key={course.id} className="grid grid-cols-[minmax(0,1fr)_36px] gap-3 rounded-lg border border-white/15 bg-[linear-gradient(115deg,#111,#080808)] p-2.5">
+                        <div className="min-w-0 py-1">
+                          <h3 className="font-['Oswald'] text-xl leading-tight text-white">{course.name}</h3>
+                          <p className="mt-1.5 flex items-center gap-1 text-[9px] text-white/45"><Clock3 className="h-3 w-3" /> {course.duration} min · {course.levels.join(" / ")}</p>
+                          <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-white/45">{course.description}</p>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Add ${course.name} to your week`}
+                          onClick={() => {
+                            setSchedulingId(course.id);
+                            setSelectedClassLevels([course.levels[0]]);
+                            setSelectedDay(mobileDay);
+                            setMobileSheet("class");
+                          }}
+                          className={`mt-1 grid h-8 w-8 place-items-center rounded-full border transition active:scale-95 ${isScheduled ? "border-emerald-500/70 text-emerald-400" : "border-red-500 text-white"}`}
+                        >
+                          {isScheduled ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                        </button>
+                      </article>
+                    );
+                    })}
+                  </div>
+                </section>
+              ))}
               {!filteredClasses.length && <p className="border border-dashed border-white/15 px-5 py-12 text-center text-sm text-white/45">{emptyListMessage}</p>}
             </div>
           </div>
@@ -795,7 +803,19 @@ export function IntensivePackages() {
 
               <div className="space-y-2 xl:h-[calc(100vh-13rem)] xl:min-h-[420px] xl:overflow-y-auto xl:pr-2 [scrollbar-color:rgba(255,255,255,0.18)_transparent] [scrollbar-width:thin]">
                 <AnimatePresence initial={false}>
-                  {filteredClasses.map((course) => {
+                  {classGroups.flatMap((group) => [
+                    <motion.h3
+                      layout
+                      key={`category ${group.name}`}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="flex items-center gap-3 pb-1 pt-6 text-xl font-medium first:pt-0"
+                    >
+                      <span className={`h-5 w-1.5 shrink-0 ${colorOf(group.name)}`} />
+                      {group.name}
+                    </motion.h3>,
+                    ...group.items.map((course) => {
                     const isExpanded = expandedId === course.id;
                     const isScheduling = schedulingId === course.id;
                     const isScheduled = schedule.some((item) => item.classId === course.id);
@@ -814,20 +834,16 @@ export function IntensivePackages() {
                           onClick={() => setExpandedId(isExpanded ? null : course.id)}
                           onPointerDown={(event) => beginDrag(event, { kind: "new", classId: course.id, levels: [course.levels[0]] })}
                           style={{ touchAction: "pan-y" }}
-                          className="w-full cursor-grab p-4 text-left active:cursor-grabbing"
+                          className="w-full cursor-grab px-4 py-3.5 text-left active:cursor-grabbing"
                           aria-expanded={isExpanded}
                         >
                           <div className="flex items-start gap-3.5">
                             <GripVertical className="mt-0.5 h-4 w-4 shrink-0 text-white/25" />
-                            <span className={`mt-0.5 h-9 w-0.5 shrink-0 ${colorOf(course.category)}`} />
+                            <span className={`w-0.5 shrink-0 self-stretch ${colorOf(course.category)}`} />
                             <div className="min-w-0 flex-1">
-                              <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">{course.category}</span>
-                                <span className="text-white/20">/</span>
-                                <span className="flex items-center gap-1 text-[10px] text-white/40"><Clock3 className="h-3 w-3" /> {course.duration} min</span>
-                              </div>
-                              <h3 className="font-['Oswald'] text-lg tracking-wide text-white">{course.name}</h3>
-                              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                              <h4 className="font-['Oswald'] text-lg leading-6 tracking-wide text-white">{course.name}</h4>
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                <span className="mr-1.5 flex items-center gap-1 text-[11px] text-white/55"><Clock3 className="h-3 w-3" /> {course.duration} min</span>
                                 {course.levels.map((item) => (
                                   <span key={item} className="border border-white/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white/45">
                                     {item}
@@ -952,7 +968,8 @@ export function IntensivePackages() {
                         </AnimatePresence>
                       </motion.article>
                     );
-                  })}
+                    }),
+                  ])}
                 </AnimatePresence>
                 {!filteredClasses.length && (
                   <div className="border border-dashed border-white/15 px-6 py-14 text-center text-white/45">
