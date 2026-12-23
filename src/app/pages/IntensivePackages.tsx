@@ -1265,7 +1265,7 @@ export function IntensivePackages() {
                   </button>
                 </div>
                 <p className="mt-3 text-center text-xs leading-5 text-white/35">
-                  "Send for consultation" goes straight to our Take 2 team. "Export schedule" lets you share your plan with a parent, studio director, or anyone else.
+                  "Send for consultation" goes straight to our Take 2 team. "Export schedule" lets you share your plan with a studio director or anyone else.
                 </p>
                 <p className="mt-4 border-t border-white/10 pt-3 text-center text-[11px] italic leading-5 text-white/30">
                   {copy("coursesNote")}
