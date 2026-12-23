@@ -1,0 +1,51 @@
+// Checks the live database rules as a signed-out visitor:
+//   node scripts/check-rules.mjs
+// The one allowed write is a test signup. Remove it afterwards with the command it prints.
+const project = "take2-company";
+const root = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`;
+const name = (path) => `projects/${project}/databases/(default)/documents/${path}`;
+const run = Date.now();
+
+const good = { firstName: "Rules", lastName: "Check", email: `rules-check-${run}@example.com`, phone: "(631) 555-0100" };
+const toFields = (data) => Object.fromEntries(Object.entries(data).map(([key, value]) => [key, { stringValue: value }]));
+
+function create(path, data, { serverTime = true, extra = {} } = {}) {
+  const write = { update: { name: name(path), fields: { ...toFields(data), ...extra } }, currentDocument: { exists: false } };
+  if (serverTime) write.updateTransforms = [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }];
+  return fetch(`${root}:commit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ writes: [write] }),
+  });
+}
+
+const without = (key) => Object.fromEntries(Object.entries(good).filter(([k]) => k !== key));
+const id = `rules-check-${run}`;
+
+const checks = [
+  ["valid signup is accepted", 200, () => create(`signups/${id}`, good)],
+  ["empty phone is accepted", 200, () => create(`signups/${id}-nophone`, { ...good, phone: "" })],
+  ["extra field is refused", 403, () => create(`signups/${id}-a`, { ...good, role: "admin" })],
+  ["missing last name is refused", 403, () => create(`signups/${id}-b`, without("lastName"))],
+  ["bad email is refused", 403, () => create(`signups/${id}-c`, { ...good, email: "not-an-email" })],
+  ["over-long name is refused", 403, () => create(`signups/${id}-d`, { ...good, firstName: "a".repeat(81) })],
+  ["formula in phone is refused", 403, () => create(`signups/${id}-e`, { ...good, phone: "=HYPERLINK(1)" })],
+  ["visitor-chosen date is refused", 403, () =>
+    create(`signups/${id}-f`, good, { serverTime: false, extra: { createdAt: { timestampValue: "2020-01-01T00:00:00Z" } } })],
+  ["listing signups is refused", 403, () => fetch(`${root}/signups`)],
+  ["reading one signup is refused", 403, () => fetch(`${root}/signups/${id}`)],
+  ["deleting a signup is refused", 403, () => fetch(`${root}/signups/${id}`, { method: "DELETE" })],
+  ["making yourself admin is refused", 403, () => create("admins/rules-check@example.com", { note: "x" }, { serverTime: false })],
+  ["listing admins is refused", 403, () => fetch(`${root}/admins`)],
+];
+
+const results = await Promise.all(
+  checks.map(async ([label, expected, send]) => {
+    const { status } = await send();
+    return { label, expected, status, ok: status === expected };
+  }),
+);
+for (const { label, expected, status, ok } of results) console.log(`${ok ? "ok  " : "FAIL"} ${label} (${status}, expected ${expected})`);
+console.log(`\nClean up: firebase firestore:delete signups/${id} --project ${project} --force`);
+console.log(`          firebase firestore:delete signups/${id}-nophone --project ${project} --force`);
+process.exit(results.every((result) => result.ok) ? 0 : 1);

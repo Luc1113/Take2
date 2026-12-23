@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "../components/ui/dialog";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "../components/ui/hover-card";
+import { blockBox, DAY_END, DAY_START, GRID_HEIGHT, TIME_STEP } from "../../lib/calendar";
 
 const DESKTOP_TIP_KEY = "take-2-class-builder-desktop-tip-dismissed";
 let desktopTipShownThisSession = false;
@@ -65,11 +67,6 @@ const LEVEL_DESCRIPTIONS: Record<Level, string> = {
   Open: "All levels welcome — the class adapts to whoever is in the room that day.",
 };
 
-const DAY_START = 8 * 60; // 8:00 AM
-const DAY_END = 22 * 60; // 10:00 PM
-const TIME_STEP = 15; // minutes
-const HOUR_HEIGHT = 40; // px per hour on the week grid
-const GRID_HEIGHT = ((DAY_END - DAY_START) / 60) * HOUR_HEIGHT;
 const HOUR_MARKS = Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => DAY_START + i * 60);
 
 function formatHourLabel(minutes: number) {
@@ -369,6 +366,7 @@ export function IntensivePackages() {
   const [dragOverTime, setDragOverTime] = useState<number | null>(null);
   const [dragPayload, setDragPayload] = useState<DragPayload | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const [detailKey, setDetailKey] = useState<string | null>(null);
   const [showDesktopTip, setShowDesktopTip] = useState(false);
   const [mobileView, setMobileView] = useState<"explore" | "week">("explore");
   const [mobileDay, setMobileDay] = useState<Day>("Monday");
@@ -1027,7 +1025,7 @@ export function IntensivePackages() {
           </div>
 
           <div className="grid gap-8 xl:grid-cols-[minmax(0,0.95fr)_minmax(560px,1.05fr)] xl:items-start">
-            <div>
+            <div className="xl:sticky xl:top-24">
               <div className="mb-4 flex items-end justify-between border-b border-white/10 pb-4">
                 <div>
                   <h2 className="font-['Bebas_Neue'] text-4xl leading-none tracking-wide">Explore Classes</h2>
@@ -1041,7 +1039,7 @@ export function IntensivePackages() {
                 </div>
               </div>
 
-              <div className="space-y-2 xl:h-[870px] xl:overflow-y-auto xl:pr-2 [scrollbar-color:rgba(255,255,255,0.18)_transparent] [scrollbar-width:thin]">
+              <div className="space-y-2 xl:h-[calc(100vh-13rem)] xl:min-h-[420px] xl:overflow-y-auto xl:pr-2 [scrollbar-color:rgba(255,255,255,0.18)_transparent] [scrollbar-width:thin]">
                 <AnimatePresence initial={false}>
                   {filteredClasses.map((course) => {
                     const isExpanded = expandedId === course.id;
@@ -1210,7 +1208,7 @@ export function IntensivePackages() {
               </div>
             </div>
 
-            <aside className="min-w-0 xl:sticky xl:top-24">
+            <aside className="min-w-0">
               <div className="mb-4 flex items-end justify-between border-b border-white/10 pb-4">
                 <div>
                   <h2 className="font-['Bebas_Neue'] text-4xl leading-none tracking-wide">Your Week</h2>
@@ -1239,7 +1237,7 @@ export function IntensivePackages() {
                 <p className="text-[11px] text-white/35">Drag onto a day to add — click a placed break to change its length</p>
               </div>
 
-              <div className="overflow-x-auto border border-white/10 bg-[#070707] shadow-[0_16px_60px_rgba(0,0,0,0.24)]">
+              <div className="overflow-x-auto overflow-y-hidden border border-white/10 bg-[#070707] shadow-[0_16px_60px_rgba(0,0,0,0.24)]">
                 <div className="flex min-w-[900px]">
                   {/* Hour gutter, like the time column on the left of Google Calendar */}
                   <div className="w-12 shrink-0 border-r border-white/10">
@@ -1298,17 +1296,20 @@ export function IntensivePackages() {
                           )}
 
                           {dayEntries.map((entry) => {
-                            const top = ((entry.time - DAY_START) / (DAY_END - DAY_START)) * GRID_HEIGHT;
-
                             if (entry.kind === "class") {
                               const course = CURRICULUM.find((c) => c.id === entry.item.classId);
                               if (!course) return null;
                               const dragKey = `${entry.item.classId}-${entry.item.day}-${entry.item.time}`;
-                              const height = (course.duration / (DAY_END - DAY_START)) * GRID_HEIGHT;
                               return (
+                                <HoverCard
+                                  key={dragKey}
+                                  openDelay={300}
+                                  closeDelay={80}
+                                  open={detailKey === dragKey && !dragPayload}
+                                  onOpenChange={(open) => setDetailKey(open ? dragKey : null)}
+                                >
                                 <motion.div
                                   layout
-                                  key={dragKey}
                                   onPointerDown={(event) =>
                                     beginDrag(event, {
                                       kind: "move",
@@ -1318,17 +1319,28 @@ export function IntensivePackages() {
                                       levels: entry.item.levels,
                                     })
                                   }
-                                  style={{ touchAction: "none", top, height: Math.max(height, 46) }}
-                                  className={`group absolute inset-x-1 z-10 flex cursor-grab flex-col justify-center overflow-hidden border border-white/10 bg-[#151013] px-1.5 py-1 text-left leading-tight transition hover:border-red-600/50 active:cursor-grabbing ${
+                                  style={{ touchAction: "none", ...blockBox(entry.item.time, course.duration) }}
+                                  className={`group absolute inset-x-1 z-10 cursor-grab overflow-hidden border border-white/10 bg-[#151013] text-left leading-tight transition hover:border-red-600/50 active:cursor-grabbing ${
                                     draggingKey === dragKey ? "opacity-40" : ""
                                   }`}
                                 >
                                   <span className={`absolute inset-y-0 left-0 w-0.5 ${CATEGORY_COLORS[course.category]}`} />
-                                  <p className="truncate pl-1.5 text-[9px] font-semibold uppercase tracking-wider text-red-400">{formatTime(entry.item.time)}</p>
-                                  <p className="truncate pl-1.5 font-['Oswald'] text-xs leading-tight text-white">{course.name}</p>
-                                  {course.duration >= 60 && entry.item.levels && entry.item.levels.length > 0 && (
-                                    <p className="truncate pl-1.5 text-[8px] uppercase tracking-wider text-white/35">{entry.item.levels.join(" / ")}</p>
-                                  )}
+                                  <HoverCardTrigger asChild>
+                                    <div
+                                      tabIndex={0}
+                                      onPointerUp={(event) => {
+                                        // Touch screens have no hover, so a tap opens the details.
+                                        if (event.pointerType === "touch" && !dragPayload) setDetailKey(dragKey);
+                                      }}
+                                      className="flex h-full select-none flex-col justify-center px-1.5 py-1 outline-none focus-visible:bg-red-600/15"
+                                    >
+                                      <p className="truncate pl-1.5 text-[10px] font-semibold uppercase tracking-wider text-red-400">{formatTime(entry.item.time)}</p>
+                                      <p className="truncate pl-1.5 font-['Oswald'] text-[13px] leading-tight text-white">{course.name}</p>
+                                      {course.duration >= 60 && entry.item.levels && entry.item.levels.length > 0 && (
+                                        <p className="truncate pl-1.5 text-[9px] uppercase tracking-wider text-white/55">{entry.item.levels.join(" / ")}</p>
+                                      )}
+                                    </div>
+                                  </HoverCardTrigger>
                                   <button
                                     onClick={() => removeClass(entry.item.classId, entry.item.day, entry.item.time)}
                                     aria-label={`Remove ${course.name}`}
@@ -1337,12 +1349,25 @@ export function IntensivePackages() {
                                     <X className="h-3 w-3" />
                                   </button>
                                 </motion.div>
+                                <HoverCardContent side="right" align="start" sideOffset={8} collisionPadding={12} className="w-72 rounded-none border-white/20 bg-[#0a0a0a] p-0 text-white shadow-2xl">
+                                  <div className={`h-1 ${CATEGORY_COLORS[course.category]}`} />
+                                  <div className="p-4">
+                                    <p className="text-xs text-white/60">{course.category}</p>
+                                    <p className="mt-0.5 font-['Oswald'] text-lg leading-tight tracking-wide">{course.name}</p>
+                                    <p className="mt-2 text-sm text-red-400">
+                                      {formatTime(entry.item.time)} – {formatTime(entry.item.time + course.duration)} ({course.duration} min)
+                                    </p>
+                                    {entry.item.levels && entry.item.levels.length > 0 && <p className="mt-1 text-sm text-white/75">{entry.item.levels.join(", ")}</p>}
+                                    <p className="mt-3 border-t border-white/10 pt-3 text-sm leading-6 text-white/75">{course.description}</p>
+                                  </div>
+                                </HoverCardContent>
+                                </HoverCard>
                               );
                             }
 
                             const isEditing = editingBreakId === entry.item.id;
                             const length = entry.item.end - entry.item.start;
-                            const height = (length / (DAY_END - DAY_START)) * GRID_HEIGHT;
+                            const isShort = length < 30;
                             return (
                               <motion.div
                                 layout
@@ -1350,28 +1375,38 @@ export function IntensivePackages() {
                                 onPointerDown={
                                   isEditing ? undefined : (event) => beginDrag(event, { kind: "break-move", breakId: entry.item.id, length })
                                 }
-                                style={{ touchAction: "none", top, height: Math.max(height, 36) }}
-                                className={`group absolute inset-x-1 flex flex-col justify-center border border-dashed border-amber-500/40 bg-amber-500/[0.08] px-1.5 py-1 text-left leading-tight transition hover:border-amber-500/70 ${
+                                title={isEditing ? undefined : `${entry.item.label}, ${formatTime(entry.item.start)}–${formatTime(entry.item.end)}`}
+                                style={{ touchAction: "none", ...blockBox(entry.item.start, length) }}
+                                className={`group absolute inset-x-1 flex flex-col justify-center border border-dashed border-amber-500/40 bg-[#17110a] px-1.5 text-left leading-tight transition hover:border-amber-500/70 ${
                                   isEditing ? "z-30 overflow-visible" : "z-10 cursor-grab overflow-hidden active:cursor-grabbing"
                                 } ${draggingKey === entry.item.id ? "opacity-40" : ""}`}
                               >
-                                <button onClick={() => setEditingBreakId(isEditing ? null : entry.item.id)} className="w-full text-left">
-                                  <p className="truncate text-[9px] font-semibold uppercase tracking-wider text-amber-400">
-                                    <Coffee className="mr-1 inline h-3 w-3" />
-                                    {formatTime(entry.item.start)}–{formatTime(entry.item.end)}
-                                  </p>
-                                  {!isEditing && <p className="truncate font-['Oswald'] text-xs leading-tight text-white/70">{entry.item.label}</p>}
+                                <button onClick={() => setEditingBreakId(isEditing ? null : entry.item.id)} className="w-full select-none text-left">
+                                  {isShort ? (
+                                    <p className="truncate text-[10px] font-semibold leading-none text-amber-400">{entry.item.label} · {length} min</p>
+                                  ) : (
+                                    <>
+                                      <p className="truncate text-[9px] font-semibold uppercase leading-tight tracking-wider text-amber-400">
+                                        {formatTime(entry.item.start)}–{formatTime(entry.item.end)}
+                                      </p>
+                                      <p className="truncate font-['Oswald'] text-xs leading-tight text-white/70">{entry.item.label}</p>
+                                    </>
+                                  )}
                                 </button>
                                 <button
                                   onClick={() => removeBreak(entry.item.id)}
                                   aria-label={`Remove ${entry.item.label}`}
-                                  className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center text-white/25 opacity-0 transition hover:text-red-400 group-hover:opacity-100 focus:opacity-100"
+                                  className={`absolute right-0.5 flex w-5 items-center justify-center bg-[#17110a] text-white/60 opacity-0 transition hover:text-red-400 group-hover:opacity-100 focus:opacity-100 ${isShort ? "inset-y-0" : "top-0.5 h-5"}`}
                                 >
                                   <X className="h-3 w-3" />
                                 </button>
 
                                 {isEditing && (
-                                  <div className="mt-1.5 w-56 space-y-2 border border-amber-500/30 bg-[#0a0a0a] p-3 shadow-2xl">
+                                  <div
+                                    className={`absolute w-56 space-y-2 border border-amber-500/30 bg-[#0a0a0a] p-3 shadow-2xl ${
+                                      DAYS.indexOf(day) >= 5 ? "right-0" : "left-0"
+                                    } ${entry.item.start >= DAY_END - 180 ? "bottom-full mb-1" : "top-full mt-1"}`}
+                                  >
                                     <input
                                       value={entry.item.label}
                                       onChange={(event) => updateBreak(entry.item.id, { label: event.target.value })}
@@ -1410,10 +1445,9 @@ export function IntensivePackages() {
                           {showPreview && (
                             <div
                               style={{
-                                top: ((dragOverTime! - DAY_START) / (DAY_END - DAY_START)) * GRID_HEIGHT,
-                                height: Math.max((previewDuration / (DAY_END - DAY_START)) * GRID_HEIGHT, 24),
+                                ...blockBox(dragOverTime!, previewDuration),
                               }}
-                              className={`pointer-events-none absolute inset-x-1 z-20 border-2 border-dashed p-1.5 ${
+                              className={`pointer-events-none absolute inset-x-1 z-20 border border-dashed px-1.5 ${previewDuration < 30 ? "" : "py-1"} ${
                                 previewOverlaps ? "border-red-500 bg-red-500/20" : "border-red-500 bg-red-500/10"
                               }`}
                             >

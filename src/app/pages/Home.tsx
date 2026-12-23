@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router";
+import { NextStop } from "../components/NextStop";
 import homeMontage from "../../assets/home-montage.mp4";
 import homeMontagePoster from "../../assets/home-montage-poster.webp";
 
@@ -93,6 +94,8 @@ Where Dance Meets the Mind. A Personalized Intensive Designed to Move You Forwar
         </div>
 
       </section>
+
+      <NextStop />
 
       {/* About Section */}
       <section className="relative overflow-hidden bg-black px-5 py-16 sm:px-6 md:py-20">

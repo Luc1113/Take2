@@ -4,10 +4,15 @@ import { Home } from "./pages/Home";
 import { Staff } from "./pages/Staff";
 import { Media } from "./pages/Media";
 import { IntensivePackages } from "./pages/IntensivePackages";
-import { AdminLogin } from "./pages/AdminLogin";
 import { NotFound } from "./pages/NotFound";
 
 export const router = createBrowserRouter([
+  {
+    // Loaded on demand so visitors never download the admin code.
+    path: "/admin",
+    lazy: async () => ({ Component: (await import("./pages/Admin")).Admin }),
+    HydrateFallback: () => null,
+  },
   {
     path: "/",
     Component: Root,
@@ -16,7 +21,6 @@ export const router = createBrowserRouter([
       { path: "staff", Component: Staff },
       { path: "media", Component: Media },
       { path: "build-schedule", Component: IntensivePackages },
-      { path: "admin", Component: AdminLogin },
       { path: "*", Component: NotFound },
     ],
   },

@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Admins are documents in the `admins` collection whose ID is the person's
+    // Google email in lowercase. Add or remove them in the Firebase console.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+    }
+
+    function isText(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function isValidSignup(data) {
+      return data.keys().hasOnly(['firstName', 'lastName', 'email', 'phone', 'createdAt'])
+        && data.keys().hasAll(['firstName', 'lastName', 'email', 'phone', 'createdAt'])
+        && isText(data.firstName, 1, 80)
+        && isText(data.lastName, 1, 80)
+        && isText(data.email, 5, 254)
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.email == data.email.lower()
+        && isText(data.phone, 0, 30)
+        && data.phone.matches('^[0-9+() .x-]*$')
+        && data.createdAt == request.time;
+    }
+
+    match /signups/{signup} {
+      allow create: if isValidSignup(request.resource.data);
+      allow read, delete: if isAdmin();
+    }
+
+    match /admins/{email} {
+      allow get: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == email;
+    }
+  }
+}
