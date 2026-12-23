@@ -1,118 +1,10 @@
-import { memo, type CSSProperties, type ReactNode } from "react";
+import { memo, type CSSProperties } from "react";
 import { motion } from "motion/react";
 import { Instagram } from "lucide-react";
 import { ImageWithFallback } from "../components/figma/ImageWithFallback";
-import aydinHeadshot from "../../assets/aydin-headshot.webp";
-import trevorHeadshot from "../../assets/trevor-headshot.webp";
-import sophieHeadshot from "../../assets/sophie-headshot.webp";
-import avaHeadshot from "../../assets/ava-headshot.webp";
-import jennaHeadshot from "../../assets/jenna-headshot.webp";
-import kelseyHeadshot from "../../assets/kelsey-headshot.webp";
-import brandonHeadshot from "../../assets/brandon-headshot.webp";
-import effyHeadshot from "../../assets/effy-headshot.webp";
-
-type Founder = {
-  name: string;
-  headshot: string;
-  instagram: string;
-  bio: ReactNode;
-};
-
-type TeamMember = {
-  name: string;
-  role: string;
-  headshot: string;
-  instagram?: string;
-  bio: ReactNode;
-};
-
-const FOUNDERS: Founder[] = [
-  {
-    name: "Trevor Mazzei",
-    headshot: trevorHeadshot,
-    instagram: "@trevor_mazzei",
-    bio: "Trevor Mazzei is a choreographer and educator dedicated to developing strong dancers with confident, resilient minds. A graduate of the University of Connecticut with a degree in Psychology, he integrates mental wellness into his rehearsal spaces, fostering environments where dancers feel supported, seen, and challenged. Originally from Long Island, New York, Trevor developed a deep appreciation for movement at an early age and expanded his training through conventions and intensives such as Theresa Stone's Instincts. He also pursued independent study at Broadway Dance Center, Peridance, Steps on Broadway, and PMT House of Dance, training under renowned choreographers in Contemporary, Hip Hop, Breaking, Jazz, and Street Jazz. During his time at the University of Connecticut, he served as the D.E.I. Executive Board Member and choreographer for the UConn Dance Company, advocating for inclusive and safe spaces within the company. Trevor's choreography has earned numerous awards and adjudications at both regional and national competitions, including Press Play, where his choreography was recognized through MJs House of Dance. His work has also been showcased at KC Castellano's Project Create, Theresa Stone's ABTrain Convention, and University of Connecticut Dance Company performances. Most recently, he performed at the Choreographers Carnival under the direction of Ali Koinoglou. With five years of teaching experience working with dancers ages 10 to 22, Trevor is committed to cultivating expressive and fulfilled artists who carry confidence beyond the studio.",
-  },
-  {
-    name: "Aydin Rin",
-    headshot: aydinHeadshot,
-    instagram: "@aydin_rin",
-    bio: (
-      <>
-        Aydin Rin is a professional choreographer and educator based in LI, New
-        York, with extensive industry experience. His resume showcases a variety
-        of jobs consisting of live work such as backup dancing at the{" "}
-        <em>Macy’s Thanksgiving Day Parade</em> for Kim Petras, performing on
-        stages such as <em>TV Eyes</em> opening for Tim Capello choreographed by
-        Neil Schwartz, Choreographers Carnival for Ali Koinoglou and many more.
-        Aydin also has experience working with cameras and television, notably
-        including working for News 12, music videos with Izzy Gilden directed by
-        Lane Napper, and Frankie Zulferino directed by Theresa Stone. Having
-        trained in many styles and graduating from professional industry
-        programs such as Broadway Dance Center's <em>Professional Semester</em>,
-        Neil Schwartz's <em>Working Hour</em>, and Theresa Stone’s{" "}
-        <em>Instincts</em>. Throughout New York, he continues to train with
-        renowned choreographers from establishments such as Brickhouse, Steps On
-        Broadway, Broadway Dance Center and more. Aydin’s choreography has
-        received multiple awards, nominations, and adjudications at competitions
-        both at the regional and national levels through Mj’s House of Dance.
-        Additionally, his work has also been featured by Theresa Stone’s{" "}
-        <em>ABTrain</em> and Neil Schwartz’s <em>Working hour</em>. As a
-        teacher, he believes that you have to train the passion and love for the
-        art first, and the skills will soon follow. Aydin strives to teach more
-        than just moves, but lessons that dancers can carry and hold on to for
-        any situation they might face. By fostering resilient students that can
-        express their individuality, unique voice, and style, they will be able
-        to leave their mark on the broader stage of the dance community.
-      </>
-    ),
-  },
-];
-
-const TEAM: TeamMember[] = [
-  {
-    name: "Jenna Wolfe",
-    role: "Mentor",
-    headshot: jennaHeadshot,
-    instagram: "@jennapwolfe",
-    bio: "Jenna Wolfe is a performing arts educator and choreographer with a love for storytelling. A graduate of Sacred Heart University, Jenna studied within the Dance Company, trained internationally, choreographed for student showcases, and completed her dance minor. She trained at the World Dance Movement intensive, performing in 3 full length pieces in Puglia, Italy. Jenna continued her training at Broadway Dance Center’s Professional Semester under Kendrick Samuels, Mishay Petronelli, Reed Luplau, Ebony Johnson, Miles Keeney, and more. As a mentor, Jenna took on the role of proapprentice in Ali Koinoglou’s Koin & Co Season 10. Her credits include Fox Sports, Choreographer’s Carnival (LA & NYC), Leg Up on Life at Sony Hall, and Young Choreographer’s Festival at Symphony Space. Whether teaching recreational or competitive dance, Jenna prioritizes a healthy environment where dancers can leave embarrassment at the door and explore new movement with their full commitment and curiosity.",
-  },
-  {
-    name: "Ava Fischetti",
-    role: "Mentor",
-    headshot: avaHeadshot,
-    instagram: "@avafischetti",
-    bio: "Ava Fischetti is a dancer, teacher, and choreographer specializing in hip hop and contemporary. Originally from Long Island, New York, Ava trained competitively in all styles of dance at Broadway Dance Academy and was a member of the Massapequa Chiefettes competitive dance team. She is currently a Pre-PA at the University of Tampa, where she serves as Co-Captain of the Hip Hop dance team, Unified Dance Crew. Ava has choreographed numerous routines for the team, including their 2026 College Classic Nationals routine, which earned 2nd Place in the Division II Hip Hop category. She also performs at university athletic and campus events. Additionally, she served as the hip hop instructor at Lux Dance Collective in Tampa where she trains students of all age groups. Ava is passionate about helping dancers build confidence, gain experience, and develop a genuine love for dance in a positive and encouraging environment.",
-  },
-  {
-    name: "Sophie Savelli",
-    role: "Mentor",
-    headshot: sophieHeadshot,
-    instagram: "@sophie.savelli",
-    bio: "Sophie Savelli is a New York City based dancer, teacher, and choreographer who specializes in contemporary, jazz, street fusion, and rhythm tap. Originally from Cleveland, Sophie trained extensively in all forms of dance at her family's dance studio, and began teaching there and at several other studios in North East Ohio before relocating to NYC to attend the Conservatory at Steps on Broadway. She's been a featured performer and dance captain at Cedar Point, has performed at the 24th and 25th annual Choreographer's Carnival, has appeared in concept videos for multiple choreographers in New York, was seen as a guest artist in Tulsa Ballet's \"Strictly Gershwin\", and recently studied choreography under Doug Varone in his workshop hosted at Juilliard. Sophie is also a member of the Dig Tap Society, a tap dance company that performs internationally.",
-  },
-  {
-    name: "Kelsey Kushnir",
-    role: "Mentor",
-    headshot: kelseyHeadshot,
-    instagram: "@kelseykushnir",
-    bio: "Kelsey Kushnir is a professional choreographer and performer based in New York City dedicated to creating meaningful work through movement, storytelling, and emotional connection. A graduate of West Chester University with a Bachelor of Science in Psychology and a minor in Dance Performance, she brings a multidisciplinary perspective to her artistry. Kelsey has worked with choreographers, directors, and mentors such as Chryssie Whitehead, Theresa Stone, Gable Couch, Devin Richey, Gabi Roller, and more. As a choreographer, Kelsey has developed work for both stage and screen where she recently launched “Project Mixtape” and had her choreography featured at Steps on Broadway. Kelsey strives to create work that is honest, collaborative, and emotionally driven, while encouraging performers to find deeper connection and confidence within their movement and storytelling.",
-  },
-  {
-    name: "Brandon Nalbantoglu",
-    role: "Mentor",
-    headshot: brandonHeadshot,
-    instagram: "@brandon.nalbantoglu",
-    bio: "Brandon Nalbantoglu is a passionate dancer and storyteller who began his journey in the competitive dance world. He continued his training at the CLI Conservatory, working closely with influential artists such as Teddy Forance, Talia Favia, Candace Brown, Theresa Stone, and many more who helped shape his voice and perspective as a mover. Now a choreographer and educator, Brandon is dedicated to helping dancers discover themselves through movement, blending technique and textures with emotional authenticity in every class he teaches. Brandon also is a part of HMG the company, a Los Angeles based company, he travels to perform in films and creative projects, continuing to grow as both an artist and collaborator.",
-  },
-  {
-    name: "Effy Jo Neumann",
-    role: "Mentor",
-    headshot: effyHeadshot,
-    instagram: "@effyjo",
-    bio: "Effy Jo Neumann is a New York City based dancer, choreographer, and dance educator. She holds a B.A. in Dance and Psychology from Barnard College of Columbia University. Her performance credits include works by renowned choreographers Candace Brown, Jennifer Archibald, and Bo Park, as well as performances at Lincoln Center, Symphony Space, and New York Live Arts. Specializing in jazz, hip hop, and contemporary, Effy Jo has extensive experience working with dancers of all ages and skill levels. She teaches dance in public and private schools throughout New York City and coaches dance and cheerleading teams. She also choreographs for several dance studios, creating award winning competition routines. Her teaching approach emphasizes creativity and confidence while fostering an energetic, inclusive, and supportive environment where dancers can grow and express themselves through movement.",
-  },
-];
+import { Rich } from "../components/Rich";
+import { instagramUrl, type StaffMember } from "../../lib/content";
+import { useCopy, useStaff } from "../../lib/useContent";
 
 const IN_VIEW: { once: true; margin: string } = {
   once: true,
@@ -131,8 +23,15 @@ const HERO_BACKGROUND_STYLE: CSSProperties = {
   backgroundPosition: "center",
 };
 
+function Headshot({ person }: { person: StaffMember }) {
+  if (!person.photo) {
+    return <div aria-hidden="true" className="grid h-full w-full place-items-center bg-zinc-900 font-['Bebas_Neue'] text-8xl text-white/25">{person.name.slice(0, 1)}</div>;
+  }
+  return <ImageWithFallback src={person.photo} alt={person.name} className="w-full h-full object-cover" />;
+}
+
 type FounderCardProps = {
-  founder: Founder;
+  founder: StaffMember;
   index: number;
 };
 
@@ -156,12 +55,7 @@ const FounderCard = memo(function FounderCard({
           style={WILL_CHANGE_TRANSFORM}
         >
           <div className="aspect-[3/4] relative">
-            <ImageWithFallback
-              src={founder.headshot}
-              alt={founder.name}
-              className="w-full h-full object-cover"
-              sizes="(min-width: 768px) 50vw, 100vw"
-            />
+            <Headshot person={founder} />
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent opacity-60" />
 
             <motion.div
@@ -173,15 +67,15 @@ const FounderCard = memo(function FounderCard({
               style={WILL_CHANGE_TRANSFORM}
             />
 
-            <a
-              href={`https://instagram.com/${founder.instagram.replace("@", "")}`}
+            {founder.instagram && <a
+              href={instagramUrl(founder.instagram)}
               target="_blank"
               rel="noopener noreferrer"
               className="absolute bottom-4 right-4 flex items-center gap-2 bg-black/60 backdrop-blur-sm border border-white/20 px-3 py-2 text-white/90 text-sm font-['Oswald'] tracking-wide hover:bg-red-600 hover:border-red-600 transition-colors duration-300 ff-disable-backdrop ff-opaque-chip"
             >
               <Instagram className="w-4 h-4" />
               {founder.instagram}
-            </a>
+            </a>}
           </div>
         </motion.div>
       </div>
@@ -198,11 +92,11 @@ const FounderCard = memo(function FounderCard({
           {founder.name}
         </h2>
         <p className="font-['Oswald'] text-red-600 text-xl tracking-wide uppercase mb-6">
-          Founder
+          {founder.title}
         </p>
         <div className="h-0.5 w-24 bg-red-600 mb-6" />
 
-        <p className="text-white/80 text-lg leading-relaxed">{founder.bio}</p>
+        <div className="space-y-4"><Rich text={founder.bio} className="text-white/80 text-lg leading-relaxed" /></div>
       </motion.div>
     </motion.article>
   );
@@ -211,7 +105,7 @@ const FounderCard = memo(function FounderCard({
 FounderCard.displayName = "FounderCard";
 
 type TeamMemberCardProps = {
-  member: TeamMember;
+  member: StaffMember;
   index: number;
 };
 
@@ -239,11 +133,11 @@ const TeamMemberCard = memo(function TeamMemberCard({
           {member.name}
         </h3>
         <p className="font-['Oswald'] text-red-600 text-sm tracking-wide uppercase mb-4">
-          {member.role}
+          {member.title}
         </p>
         <div className="h-0.5 w-16 bg-red-600 mb-4" />
 
-        <p className="text-white/70 text-sm leading-relaxed">{member.bio}</p>
+        <div className="space-y-3"><Rich text={member.bio} className="text-white/70 text-sm leading-relaxed" /></div>
       </motion.div>
 
       <div className="relative group order-1 md:order-1">
@@ -254,12 +148,7 @@ const TeamMemberCard = memo(function TeamMemberCard({
           style={WILL_CHANGE_TRANSFORM}
         >
           <div className="aspect-[3/4] relative">
-            <ImageWithFallback
-              src={member.headshot}
-              alt={member.name}
-              className="w-full h-full object-cover"
-              sizes="(min-width: 768px) 320px, 100vw"
-            />
+            <Headshot person={member} />
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent opacity-60" />
 
             <motion.div
@@ -273,7 +162,7 @@ const TeamMemberCard = memo(function TeamMemberCard({
 
             {member.instagram && (
               <a
-                href={`https://instagram.com/${member.instagram.replace("@", "")}`}
+                href={instagramUrl(member.instagram)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="absolute bottom-3 right-3 flex items-center gap-1.5 bg-black/60 backdrop-blur-sm border border-white/20 px-2.5 py-1.5 text-white/90 text-xs font-['Oswald'] tracking-wide hover:bg-red-600 hover:border-red-600 transition-colors duration-300 ff-disable-backdrop ff-opaque-chip"
@@ -292,6 +181,11 @@ const TeamMemberCard = memo(function TeamMemberCard({
 TeamMemberCard.displayName = "TeamMemberCard";
 
 export function Staff() {
+  const copy = useCopy();
+  const { data: staff, failed, retry } = useStaff();
+  const founders = staff?.filter((person) => person.section === "founders") ?? [];
+  const team = staff?.filter((person) => person.section !== "founders") ?? [];
+
   return (
     <div className="min-h-screen bg-black">
       {/* Hero Section */}
@@ -326,30 +220,35 @@ export function Staff() {
               style={WILL_CHANGE_TRANSFORM}
             />
             <p className="text-base text-white/80 max-w-3xl mx-auto">
-              Learn from industry professionals who are passionate about sharing
-              their expertise and helping you achieve your dance goals.
+              {copy("staffIntro")}
             </p>
           </motion.div>
         </div>
       </section>
 
+      {!staff && (
+        <p role="status" className="min-h-[60vh] px-6 py-20 text-center text-white/75">
+          {failed ? <>The team didn&apos;t load. <button type="button" onClick={retry} className="text-red-400 underline underline-offset-4">Try again</button></> : "Loading the team..."}
+        </p>
+      )}
+
       {/* Founders Grid */}
-      <section className="py-10 px-6">
+      {founders.length > 0 && <section className="py-10 px-6">
         <div className="max-w-7xl mx-auto">
           <div className="grid md:grid-cols-2 gap-12">
-            {FOUNDERS.map((founder, index) => (
-              <FounderCard key={founder.name} founder={founder} index={index} />
+            {founders.map((founder, index) => (
+              <FounderCard key={founder.id} founder={founder} index={index} />
             ))}
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* Team Grid */}
-      {TEAM.length > 0 && (
+      {team.length > 0 && (
         <section className="py-10 px-6 border-t border-white/10">
           <div className="max-w-7xl mx-auto space-y-16">
-            {TEAM.map((member, index) => (
-              <TeamMemberCard key={member.name} member={member} index={index} />
+            {team.map((member, index) => (
+              <TeamMemberCard key={member.id} member={member} index={index} />
             ))}
           </div>
         </section>
@@ -365,7 +264,7 @@ export function Staff() {
             transition={{ duration: 0.6 }}
           >
             <p className="font-['Oswald'] text-red-600 text-lg tracking-widest uppercase">
-              More Team Members Coming Soon
+              {copy("staffNote")}
             </p>
           </motion.div>
         </div>

@@ -37,6 +37,10 @@ const checks = [
   ["deleting a signup is refused", 403, () => fetch(`${root}/signups/${id}`, { method: "DELETE" })],
   ["making yourself admin is refused", 403, () => create("admins/rules-check@example.com", { note: "x" }, { serverTime: false })],
   ["listing admins is refused", 403, () => fetch(`${root}/admins`)],
+  ["listing schedules is refused", 403, () => fetch(`${root}/schedules`)],
+  ["changing staff is refused", 403, () => create("staff/rules-check", { name: "x" }, { serverTime: false })],
+  ["staff can be read", 200, () => fetch(`${root}/staff`)],
+  ["courses can be read", 200, () => fetch(`${root}/courses`)],
 ];
 
 const results = await Promise.all(

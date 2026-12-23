@@ -1,0 +1,186 @@
+// Shapes, checks and formatting for everything the admin can edit. No Firebase or React in here.
+
+export type Level = "Beginner" | "Intermediate" | "Advanced" | "Open";
+export const ALL_LEVELS: Level[] = ["Beginner", "Intermediate", "Advanced", "Open"];
+
+export type StaffSection = "founders" | "team";
+export type StaffInput = { name: string; section: StaffSection; title: string; instagram: string; bio: string; photo: string };
+export type StaffMember = StaffInput & { id: string; order: number };
+
+export type CourseInput = { name: string; category: string; levels: Level[]; duration: number; description: string };
+export type Course = CourseInput & { id: string; order: number };
+
+export type General = {
+  email: string;
+  phones: string;
+  instagram: string;
+  showEvent: boolean;
+  eventName: string;
+  eventStreet: string;
+  eventCity: string;
+  eventDate: string; // 2026-12-27
+  eventStart: string; // 13:45, New York time
+  eventEnd: string;
+};
+
+export type Errors<T> = Partial<Record<keyof T, string>>;
+export type Cleaned<T> = { value: T; errors: Errors<T> };
+
+const squeeze = (text: string) => text.trim().replace(/\s+/g, " ");
+const tidyLong = (text: string) => text.trim().replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
+
+/** Accepts "@name", "name" or a profile link, and returns "@name". */
+export function cleanInstagram(raw: string) {
+  const handle = raw.trim().replace(/^https?:\/\//i, "").replace(/^(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@+/, "");
+  return handle ? `@${handle}` : "";
+}
+const isInstagram = (handle: string) => !handle || /^@[A-Za-z0-9._]{1,30}$/.test(handle);
+export const instagramUrl = (handle: string) => `https://instagram.com/${handle.replace(/^@/, "")}`;
+
+export function cleanStaff(input: StaffInput): Cleaned<StaffInput> {
+  const value = {
+    ...input, name: squeeze(input.name), title: squeeze(input.title),
+    instagram: cleanInstagram(input.instagram), bio: tidyLong(input.bio),
+  };
+  const errors: Errors<StaffInput> = {};
+  if (!value.name) errors.name = "Enter a name.";
+  else if (value.name.length > 80) errors.name = "Keep the name under 80 characters.";
+  if (!value.title) errors.title = "Enter a title, like Mentor.";
+  else if (value.title.length > 60) errors.title = "Keep the title under 60 characters.";
+  if (!isInstagram(value.instagram)) errors.instagram = "Enter an Instagram handle, like @take2company.";
+  if (value.bio.length > 6000) errors.bio = "Keep the bio under 6,000 characters.";
+  return { value, errors };
+}
+
+export function cleanCourse(input: CourseInput): Cleaned<CourseInput> {
+  const value = {
+    name: squeeze(input.name), category: squeeze(input.category), duration: input.duration,
+    levels: ALL_LEVELS.filter((level) => input.levels.includes(level)), description: tidyLong(input.description),
+  };
+  const errors: Errors<CourseInput> = {};
+  if (!value.name) errors.name = "Enter a course name.";
+  else if (value.name.length > 100) errors.name = "Keep the name under 100 characters.";
+  if (!value.category) errors.category = "Pick a category or type a new one.";
+  else if (value.category.length > 60) errors.category = "Keep the category under 60 characters.";
+  if (!value.levels.length) errors.levels = "Pick at least one level.";
+  if (!Number.isInteger(value.duration / 15) || value.duration < 15 || value.duration > 240) errors.duration = "Pick a length.";
+  if (!value.description) errors.description = "Enter a description.";
+  else if (value.description.length > 2000) errors.description = "Keep the description under 2,000 characters.";
+  return { value, errors };
+}
+
+export function cleanGeneral(input: General): Cleaned<General> {
+  const value = {
+    ...input, email: input.email.trim().toLowerCase(), phones: squeeze(input.phones), instagram: cleanInstagram(input.instagram),
+    eventName: squeeze(input.eventName), eventStreet: squeeze(input.eventStreet), eventCity: squeeze(input.eventCity),
+  };
+  const errors: Errors<General> = {};
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.email)) errors.email = "Enter a full email address.";
+  if (!isInstagram(value.instagram)) errors.instagram = "Enter an Instagram handle, like @take2company.";
+  if (value.showEvent) {
+    if (!value.eventName) errors.eventName = "Enter the event or venue name.";
+    if (!value.eventStreet) errors.eventStreet = "Enter the street address.";
+    if (!value.eventCity) errors.eventCity = "Enter the town, state and ZIP.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value.eventDate)) errors.eventDate = "Pick a date.";
+    if (!/^\d{2}:\d{2}$/.test(value.eventStart)) errors.eventStart = "Pick a start time.";
+    if (!/^\d{2}:\d{2}$/.test(value.eventEnd)) errors.eventEnd = "Pick an end time.";
+    else if (value.eventEnd <= value.eventStart) errors.eventEnd = "The end time must be after the start time.";
+  }
+  return { value, errors };
+}
+
+/** The moment a New York wall-clock time happens, whatever the season or the visitor's time zone. */
+export function newYorkTime(date: string, time: string): Date {
+  const asUtc = new Date(`${date}T${time}:00Z`);
+  const offset = (at: Date) =>
+    new Date(`${at.toLocaleString("sv-SE", { timeZone: "America/New_York" }).replace(" ", "T")}Z`).getTime() - at.getTime();
+  const firstGuess = new Date(asUtc.getTime() - offset(asUtc));
+  return new Date(asUtc.getTime() - offset(firstGuess));
+}
+
+/** Today's date in New York, as 2026-12-27. */
+export const newYorkDay = (at: Date) => at.toLocaleDateString("sv-SE", { timeZone: "America/New_York" });
+
+export const isEventUpcoming = (general: General, now: Date) =>
+  general.showEvent && Boolean(general.eventDate && general.eventEnd) && now < newYorkTime(general.eventDate, general.eventEnd);
+
+const clock = (time: string) => {
+  const [hour, minute] = time.split(":").map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")}${hour < 12 ? "am" : "pm"}`;
+};
+
+export const eventLabels = (general: General) => ({
+  date: new Date(`${general.eventDate}T12:00:00Z`).toLocaleDateString("en-US", {
+    weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
+  }),
+  time: `${clock(general.eventStart)} - ${clock(general.eventEnd)}`,
+  mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${general.eventStreet}, ${general.eventCity}`)}`,
+});
+
+export type RichPart = { text: string; italic: boolean };
+
+/** Each line break starts a paragraph, and *stars* make italics. */
+export function richParagraphs(text: string): RichPart[][] {
+  return text.split(/\n+/).filter((line) => line.trim()).map((line) =>
+    line.split(/(\*\S(?:[^*]*\S)?\*)/).filter(Boolean).map((part) => {
+      const italic = /^\*\S(?:[^*]*\S)?\*$/.test(part);
+      return { text: italic ? part.slice(1, -1) : part, italic };
+    }),
+  );
+}
+
+export const byOrder = <T extends { order: number }>(items: T[]) => [...items].sort((a, b) => a.order - b.order);
+
+/** Keeps each group together, in the order the groups first appear. */
+export function grouped<T>(items: T[], groupOf: (item: T) => string): { name: string; items: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const item of items) groups.set(groupOf(item), [...(groups.get(groupOf(item)) ?? []), item]);
+  return [...groups].map(([name, list]) => ({ name, items: list }));
+}
+
+/** Moves an item one place within its group. Returns the same list if it is already at the end. */
+export function moveWithinGroup<T extends { id: string }>(items: T[], id: string, step: -1 | 1, groupOf: (item: T) => string): T[] {
+  const from = items.findIndex((item) => item.id === id);
+  if (from < 0) return items;
+  let to = from + step;
+  while (items[to] && groupOf(items[to]) !== groupOf(items[from])) to += step;
+  if (!items[to]) return items;
+  const next = [...items];
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
+}
+
+const KNOWN_COLORS: Record<string, string> = {
+  "Hip Hop": "bg-red-600",
+  Contemporary: "bg-violet-500",
+  "Movement Quality": "bg-amber-500",
+  "Camera Work": "bg-cyan-500",
+  "Art of Taking Class": "bg-emerald-500",
+  Mindfulness: "bg-pink-500",
+  Seminar: "bg-blue-500",
+  Fusion: "bg-teal-500",
+};
+const SPARE_COLORS = ["bg-orange-500", "bg-lime-500", "bg-fuchsia-500", "bg-sky-500", "bg-yellow-400", "bg-rose-400"];
+
+/** New categories get their own color without anyone having to pick one. */
+export function categoryColor(category: string, allCategories: string[]) {
+  if (KNOWN_COLORS[category]) return KNOWN_COLORS[category];
+  const added = allCategories.filter((name) => !KNOWN_COLORS[name]);
+  return SPARE_COLORS[Math.max(0, added.indexOf(category)) % SPARE_COLORS.length];
+}
+
+/** What to save and delete to turn one list of records into another. */
+export function diffRecords<T extends { id: string }>(before: T[], after: T[]): { saved: T[]; removed: string[] } {
+  const old = new Map(before.map((item) => [item.id, JSON.stringify(item)]));
+  const kept = new Set(after.map((item) => item.id));
+  return {
+    saved: after.filter((item) => old.get(item.id) !== JSON.stringify(item)),
+    removed: before.filter((item) => !kept.has(item.id)).map((item) => item.id),
+  };
+}
+
+/** The last few New York dates, oldest first, ending today. */
+export function recentDays(count: number, now: Date): string[] {
+  const today = new Date(`${newYorkDay(now)}T12:00:00Z`).getTime();
+  return Array.from({ length: count }, (_, index) => new Date(today - (count - 1 - index) * 86_400_000).toISOString().slice(0, 10));
+}

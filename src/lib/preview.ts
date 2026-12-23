@@ -1,0 +1,16 @@
+import type { CopyText } from "./copy";
+import type { Course, General, StaffMember } from "./content";
+
+/** Unsaved edits. The admin puts them on its own window, and the page inside its preview frame reads them from there. */
+export type Draft = { staff?: StaffMember[]; courses?: Course[]; general?: General; copy?: CopyText };
+declare global {
+  interface Window { take2Draft?: Draft }
+}
+
+export function previewDraft(): Draft | null {
+  try {
+    return window.parent !== window ? window.parent.take2Draft ?? null : null;
+  } catch {
+    return null; // Framed by another website.
+  }
+}

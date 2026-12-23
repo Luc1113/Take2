@@ -13,3 +13,9 @@ export function blockBox(start: number, duration: number) {
     height: (duration / 60) * HOUR_HEIGHT - BLOCK_GAP,
   };
 }
+
+export function formatTime(minutes: number) {
+  const hour24 = Math.floor(minutes / 60);
+  const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour}:${String(minutes % 60).padStart(2, "0")} ${hour24 >= 12 ? "PM" : "AM"}`;
+}

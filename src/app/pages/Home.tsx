@@ -1,10 +1,15 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router";
 import { NextStop } from "../components/NextStop";
+import { Rich } from "../components/Rich";
+import { instagramUrl } from "../../lib/content";
+import { useContact, useCopy } from "../../lib/useContent";
 import homeMontage from "../../assets/home-montage.mp4";
 import homeMontagePoster from "../../assets/home-montage-poster.webp";
 
 export function Home() {
+  const copy = useCopy();
+  const contact = useContact();
   const prefersReducedMotion = useReducedMotion();
 
   return (
@@ -62,7 +67,7 @@ export function Home() {
               className="mt-6 h-0.5 w-24 origin-left bg-red-600"
             />
             <h1 className="mt-5 font-['Oswald'] text-base font-normal uppercase leading-6 tracking-[0.14em] text-white sm:text-lg">
-              Custom Dance Intensives, Brought to Your Studio
+              {copy("homeHeadline")}
             </h1>
           </motion.div>
 
@@ -72,10 +77,10 @@ export function Home() {
             transition={{ delay: 1.2, duration: 0.8 }}
             className="mt-7 max-w-xl text-lg leading-7 text-white/65"
           >
-Where Dance Meets the Mind. A Personalized Intensive Designed to Move You Forward.
+            {copy("homeIntro")}
           </motion.p>
           <p className="mt-3 max-w-xl font-['Oswald'] text-xs uppercase tracking-[0.2em] text-white/50">
-            Traveling to dance studios across the Northeast
+            {copy("homeArea")}
           </p>
 
           <motion.div
@@ -129,63 +134,28 @@ Where Dance Meets the Mind. A Personalized Intensive Designed to Move You Forwar
               <h3 className="mb-3 font-['Oswald'] text-xl uppercase tracking-[0.1em] text-white">
                 <span className="text-red-600">Who</span> We Are
               </h3>
-              <p className="max-w-4xl text-base leading-8 text-white/75 md:text-lg">
-                A New York based dance training program built by professional
-                dancers and choreographers who believe training should extend
-                beyond the studio. Through our in-house intensive format, we
-                bring high level training and artistry directly to your
-                dancers. Rather than following a one size fits all curriculum,
-                our intensives are designed to be customizable to the needs of
-                each studio and dancer.
-              </p>
+              <div className="space-y-4"><Rich text={copy("homeWho")} className="max-w-4xl text-base leading-8 text-white/75 md:text-lg" /></div>
             </div>
 
             <div className="mb-8 border-t border-white/10 pt-8">
               <h3 className="mb-3 font-['Oswald'] text-xl uppercase tracking-[0.1em] text-white">
                 <span className="text-red-600">Why</span> We&apos;re Different
               </h3>
-              <p className="max-w-4xl text-base leading-8 text-white/75 md:text-lg">
-                Dance training is more than the physical act of learning
-                movement. The way a dancer thinks, processes challenges,
-                handles pressure, and responds to failure directly impacts how
-                they perform and grow. Take 2 places mental health and the
-                psychology of dance at the center of our training philosophy.
-                We challenge dancers to step outside of their comfort zones and
-                give them the tools to navigate that discomfort in a healthy
-                manner. Led by active industry professionals, Take 2 combines
-                real world experience with intentional education to equip the
-                next generation. Our goal isn&apos;t to simply create better
-                dancers. It&apos;s to help develop resilient and adaptable
-                artists who can carry what they learn into every area of their
-                lives.
-              </p>
+              <div className="space-y-4"><Rich text={copy("homeWhy")} className="max-w-4xl text-base leading-8 text-white/75 md:text-lg" /></div>
             </div>
 
             <div className="border-t border-white/10 pt-8">
               <h3 className="mb-3 font-['Oswald'] text-xl uppercase tracking-[0.1em] text-white">
                 <span className="text-red-600">What</span> We Offer
               </h3>
-              <p className="mb-4 max-w-4xl text-base leading-8 text-white/75 md:text-lg">
-                We bring the intensive to you.
-              </p>
-              <p className="max-w-4xl text-base leading-8 text-white/75 md:text-lg">
-                Take 2 travels directly to your studio or chosen location with
-                a team of professionally vetted dancers, choreographers, and
-                educators who are actively training and working within the
-                dance industry. We provide the infrastructure needed to create
-                an immersive training experience, including professional media
-                and lighting equipment to enhance and capture every moment.
-                From a one day workshop to a fully customized multi-day
-                experience, you choose what your dancers need. You build the
-                intensive. We bring it to life.
-              </p>
+              <div className="space-y-4"><Rich text={copy("homeWhat")} className="max-w-4xl text-base leading-8 text-white/75 md:text-lg" /></div>
             </div>
           </motion.div>
         </div>
       </section>
 
       {/* CTA Section */}
-      <section className="relative overflow-hidden bg-black px-5 py-14 sm:px-6 md:py-16">
+      <section id="contact" className="relative overflow-hidden bg-black px-5 py-14 sm:px-6 md:py-16">
         <div className="absolute inset-0">
           <motion.div
             animate={{
@@ -214,20 +184,20 @@ Where Dance Meets the Mind. A Personalized Intensive Designed to Move You Forwar
             </h2>
             <div className="flex flex-col gap-2 font-['Oswald'] text-sm uppercase tracking-[0.1em] text-white/80 sm:items-end">
               <a
-                href="mailto:connect@take2company.com"
+                href={`mailto:${contact.email}`}
                 className="transition-colors duration-300 hover:text-red-500"
               >
-                connect@take2company.com
+                {contact.email}
               </a>
-              <p>(631)-702-5234&nbsp; |&nbsp; (516)-273-2685</p>
-              <a
-                href="https://instagram.com/take2company"
+              {contact.phones && <p>{contact.phones}</p>}
+              {contact.instagram && <a
+                href={instagramUrl(contact.instagram)}
                 target="_blank"
                 rel="noreferrer"
                 className="transition-colors duration-300 hover:text-red-500"
               >
-                @take2company
-              </a>
+                {contact.instagram}
+              </a>}
             </div>
           </motion.div>
         </div>

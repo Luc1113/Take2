@@ -18,22 +18,16 @@ import {
 
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../components/ui/hover-card";
-import { blockBox, DAY_END, DAY_START, GRID_HEIGHT, TIME_STEP } from "../../lib/calendar";
+import { SubmitSchedule } from "../components/SubmitSchedule";
+import { blockBox, DAY_END, DAY_START, formatTime, GRID_HEIGHT, TIME_STEP } from "../../lib/calendar";
+import { categoryColor, type Course, type Level } from "../../lib/content";
+import { DAYS, type Day, type PlanItem } from "../../lib/schedule";
+import { useCopy, useCourses } from "../../lib/useContent";
 
 const DESKTOP_TIP_KEY = "take-2-class-builder-desktop-tip-dismissed";
 let desktopTipShownThisSession = false;
 
-type Level = "Beginner" | "Intermediate" | "Advanced" | "Open";
-type Day = "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday";
 
-type CurriculumClass = {
-  id: string;
-  name: string;
-  category: string;
-  levels: Level[];
-  duration: number;
-  description: string;
-};
 
 type ScheduledClass = {
   classId: string;
@@ -56,7 +50,6 @@ type DragPayload =
   | { kind: "break-new"; length: number }
   | { kind: "break-move"; breakId: string; length: number };
 
-const DAYS: Day[] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const LEVELS: (Level | "All")[] = ["All", "Beginner", "Intermediate", "Advanced", "Open"];
 const LEVEL_ORDER: Level[] = ["Beginner", "Intermediate", "Advanced"];
 
@@ -76,278 +69,16 @@ function formatHourLabel(minutes: number) {
   return `${hour} ${period}`;
 }
 
-const CURRICULUM: CurriculumClass[] = [
-  {
-    id: "hip-hop-foundations-101",
-    name: "Foundations 101",
-    category: "Hip Hop",
-    levels: ["Beginner", "Intermediate"],
-    duration: 60,
-    description:
-      "Gain the building blocks of Hip Hop and the tools to explore and train movement independently, including housing, popping, locking, and grooves.",
-  },
-  {
-    id: "hip-hop-foundations-102",
-    name: "Foundations 102",
-    category: "Hip Hop",
-    levels: ["Intermediate", "Advanced"],
-    duration: 60,
-    description:
-      "Refine and expand your knowledge while sharpening technique and exploring more complex movement and grooves across housing, popping, and locking.",
-  },
-  {
-    id: "hip-hop-combo",
-    name: "Combo Class",
-    category: "Hip Hop",
-    levels: ["Beginner", "Intermediate", "Advanced"],
-    duration: 90,
-    description:
-      "A choreography class designed to practice existing abilities, explore new ones, and test skills in a professional class environment.",
-  },
-  {
-    id: "art-of-freestyle",
-    name: "The Art of Freestyle",
-    category: "Hip Hop",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 90,
-    description:
-      "Build comfort with the flow and structure of freestyle in a battle or cypher while making movement personal, interesting, and technically sound.",
-  },
-  {
-    id: "contemporary-foundations-101",
-    name: "Foundations 101",
-    category: "Contemporary",
-    levels: ["Beginner", "Intermediate"],
-    duration: 60,
-    description:
-      "Understand basic weight changes, floorwork, and movement qualities with a focus on the body's natural flow.",
-  },
-  {
-    id: "contemporary-foundations-102",
-    name: "Foundations 102",
-    category: "Contemporary",
-    levels: ["Intermediate", "Advanced"],
-    duration: 60,
-    description:
-      "Refine technical precision, deepen movement textures, and expand artistic range through faster movement phrases.",
-  },
-  {
-    id: "contemporary-combo",
-    name: "Combo Class",
-    category: "Contemporary",
-    levels: ["Beginner", "Intermediate", "Advanced"],
-    duration: 90,
-    description:
-      "A choreography class designed to practice abilities, discover new approaches, and work in a professional class environment.",
-  },
-  {
-    id: "improv-individuality-intuition",
-    name: "Improv, Individuality, Intuition",
-    category: "Contemporary",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 90,
-    description:
-      "Strengthen improvisational skills, trust your instincts, and discover an authentic personal voice through prompts, creative risks, and artistry.",
-  },
-  {
-    id: "floorwork",
-    name: "Floorwork",
-    category: "Contemporary",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 60,
-    description:
-      "Explore grounded movement, momentum, and coordination while learning to navigate floorwork in a way that supports your individual body.",
-  },
-  {
-    id: "rhythm-music-iq",
-    name: "Rhythm & Music IQ",
-    category: "Movement Quality",
-    levels: ["Beginner", "Intermediate", "Advanced"],
-    duration: 60,
-    description:
-      "Explore syncopation, suspension, rhythm, and stillness to develop expressive phrasing and intentional movement connected to the music.",
-  },
-  {
-    id: "textures",
-    name: "Textures",
-    category: "Movement Quality",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 90,
-    description:
-      "Experiment with sharp, soft, pull, push, sink, float, and fluid qualities to understand how purposeful choices change movement visually.",
-  },
-  {
-    id: "ensemble-camera-work",
-    name: "Ensemble Camera Work",
-    category: "Camera Work",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 90,
-    description:
-      "Train performance and mindset for the camera, adapting movement to your role within a group for the benefit of the final film.",
-  },
-  {
-    id: "call-out-camera-work",
-    name: "Call Out Camera Work",
-    category: "Camera Work",
-    levels: ["Beginner", "Intermediate", "Advanced"],
-    duration: 90,
-    description:
-      "Prepare to be called out in class or on a project by making visually compelling individual choices in improv, choreography, and performance.",
-  },
-  {
-    id: "commercial-camera-work",
-    name: "Commercial Camera Work",
-    category: "Camera Work",
-    levels: ["Intermediate", "Advanced"],
-    duration: 90,
-    description:
-      "Experience the pace of a commercial dance film job while strengthening decision making, on-the-fly direction, and a healthy working mindset.",
-  },
-  {
-    id: "choreography-retention",
-    name: "Choreography Retention",
-    category: "Art of Taking Class",
-    levels: ["Beginner", "Intermediate", "Advanced"],
-    duration: 90,
-    description:
-      "Learn reliable methods for becoming self-sufficient in picking up choreography and its details faster.",
-  },
-  {
-    id: "class-etiquette-mindset",
-    name: "Class Etiquette & Mindset",
-    category: "Art of Taking Class",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 60,
-    description:
-      "Practice class behavior in a low-stakes environment and learn mindsets that help you recenter, refocus, and sustain mental energy.",
-  },
-  {
-    id: "tips-for-being-seen",
-    name: "Tips for Being Seen",
-    category: "Art of Taking Class",
-    levels: ["Beginner", "Intermediate", "Advanced"],
-    duration: 60,
-    description:
-      "Break down how to stand out in class, conventions, and auditions through stronger dance choices and thoughtful class interactions.",
-  },
-  {
-    id: "resilience-confidence",
-    name: "Resilience & Confidence",
-    category: "Mindfulness",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 60,
-    description:
-      "Use conscious, present-focused approaches to adapt to new ideas, build a healthier relationship with the mirror, and trust your skills.",
-  },
-  {
-    id: "emotional-dynamics",
-    name: "Emotional Dynamics",
-    category: "Mindfulness",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 60,
-    description:
-      "Translate emotions and human gestures into physical choices while exploring how energy and facial expression shape performance.",
-  },
-  {
-    id: "stories-in-motion",
-    name: "Stories In Motion",
-    category: "Mindfulness",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 60,
-    description:
-      "Places dancers in an environment where they portray all types of narratives through their movement. Designed to explore facial expressions and acting to create clearer visions for an audience.",
-  },
-  {
-    id: "fusion-combo",
-    name: "Combo Class",
-    category: "Fusion",
-    levels: ["Beginner", "Intermediate", "Advanced"],
-    duration: 90,
-    description:
-      "Choreography class that can be used to practice abilities, explore new ones, and test skills in a professional class environment.",
-  },
-  {
-    id: "general-qa",
-    name: "General Q&A",
-    category: "Seminar",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 45,
-    description: "Bring questions on any topic and take part in a guided open discussion with Take 2 faculty.",
-  },
-  {
-    id: "resume-headshot",
-    name: "Resume & Headshot Building",
-    category: "Seminar",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 45,
-    description:
-      "Learn how to structure and present professional materials, adapt them for an audition or job, and receive quick personal feedback.",
-  },
-  {
-    id: "social-media-marketing",
-    name: "Social Media & Marketing",
-    category: "Seminar",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 45,
-    description: "Build a professional social presence and learn how to market yourself or your child safely and effectively.",
-  },
-  {
-    id: "job-market-industry",
-    name: "Job Market & Industry",
-    category: "Seminar",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 45,
-    description:
-      "Discuss today's dance job market, the range of career opportunities, breaking into the industry, and sustaining a professional career.",
-  },
-  {
-    id: "keeping-passion-alive",
-    name: "Keeping the Fun & Passion Alive",
-    category: "Seminar",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 45,
-    description: "Share stories and practical mindsets for keeping dance joyful, meaningful, and sustainable over time.",
-  },
-  {
-    id: "overcoming-adversity",
-    name: "Overcoming Adversity & Roadblocks",
-    category: "Seminar",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 45,
-    description: "Talk through real concerns and leave with useful tools for navigating current challenges in dance.",
-  },
-  {
-    id: "goal-setting",
-    name: "Goal Setting & Achieving",
-    category: "Seminar",
-    levels: ["Beginner", "Intermediate", "Advanced", "Open"],
-    duration: 45,
-    description: "Explore different goal-setting methods and learn how to turn early progress into continued success.",
-  },
-];
 
-const CATEGORY_COLORS: Record<string, string> = {
-  "Hip Hop": "bg-red-600",
-  Contemporary: "bg-violet-500",
-  "Movement Quality": "bg-amber-500",
-  "Camera Work": "bg-cyan-500",
-  "Art of Taking Class": "bg-emerald-500",
-  Mindfulness: "bg-pink-500",
-  Seminar: "bg-blue-500",
-  Fusion: "bg-teal-500",
-};
 
-const CONSULTATION_EMAIL = "connect@take2company.com";
+const NO_COURSES: Course[] = [];
 
-function formatTime(minutes: number) {
-  const hour24 = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  const period = hour24 >= 12 ? "PM" : "AM";
-  const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${hour}:${String(mins).padStart(2, "0")} ${period}`;
-}
 
 export function IntensivePackages() {
+  const copy = useCopy();
+  const { data: courses, failed: coursesFailed, retry: retryCourses } = useCourses();
+  const curriculum = courses ?? NO_COURSES;
+  const [showSubmit, setShowSubmit] = useState(false);
   const [level, setLevel] = useState<Level | "All">("All");
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
@@ -415,6 +146,13 @@ export function IntensivePackages() {
     }
   }, [schedule, breaks, hasLoaded]);
 
+  // Drop classes that Take 2 has since removed from the catalog.
+  useEffect(() => {
+    if (!hasLoaded || !courses) return;
+    const exists = (item: ScheduledClass) => courses.some((course) => course.id === item.classId);
+    setSchedule((current) => (current.every(exists) ? current : current.filter(exists)));
+  }, [courses, hasLoaded]);
+
   const handleDesktopTipChange = (open: boolean) => {
     setShowDesktopTip(open);
     if (!open) {
@@ -428,13 +166,17 @@ export function IntensivePackages() {
   };
 
   const categories = useMemo(
-    () => ["All", ...Array.from(new Set(CURRICULUM.map((item) => item.category)))],
-    [],
+    () => ["All", ...Array.from(new Set(curriculum.map((item) => item.category)))],
+    [curriculum],
   );
+  const colorOf = (name: string) => categoryColor(name, categories);
+  const emptyListMessage = coursesFailed ? (
+    <>Classes didn&apos;t load. <button type="button" onClick={retryCourses} className="text-red-400 underline underline-offset-4">Try again</button></>
+  ) : !courses ? "Loading classes..." : "No classes match those filters.";
 
   const filteredClasses = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return CURRICULUM.filter((item) => {
+    return curriculum.filter((item) => {
       const matchesLevel = level === "All" || item.levels.includes(level);
       const matchesCategory = category === "All" || item.category === category;
       const matchesQuery =
@@ -444,13 +186,13 @@ export function IntensivePackages() {
         item.description.toLowerCase().includes(normalizedQuery);
       return matchesLevel && matchesCategory && matchesQuery;
     });
-  }, [category, level, query]);
+  }, [category, curriculum, level, query]);
 
   const totalMinutes = schedule.reduce((total, item) => {
-    return total + (CURRICULUM.find((course) => course.id === item.classId)?.duration ?? 0);
+    return total + (curriculum.find((course) => course.id === item.classId)?.duration ?? 0);
   }, 0);
 
-  const mobileCourse = schedulingId ? CURRICULUM.find((entry) => entry.id === schedulingId) : undefined;
+  const mobileCourse = schedulingId ? curriculum.find((entry) => entry.id === schedulingId) : undefined;
   const mobileDayEntries = useMemo(
     () => [
       ...schedule
@@ -464,7 +206,7 @@ export function IntensivePackages() {
   );
 
   const addClass = (classId: string) => {
-    const course = CURRICULUM.find((entry) => entry.id === classId);
+    const course = curriculum.find((entry) => entry.id === classId);
     if (course && hasOverlap(selectedDay, selectedTime, course.duration)) {
       flashNotice("That time overlaps another class or break — pick a different slot.");
       return;
@@ -546,7 +288,7 @@ export function IntensivePackages() {
     const classEntries = schedule
       .filter((item) => item.day === day)
       .map((item) => {
-        const course = CURRICULUM.find((c) => c.id === item.classId);
+        const course = curriculum.find((c) => c.id === item.classId);
         return { key: `class-${item.classId}-${item.day}-${item.time}`, time: item.time, end: item.time + (course?.duration ?? 0) };
       });
     const breakEntries = breaks
@@ -566,7 +308,7 @@ export function IntensivePackages() {
 
   const durationOf = (payload: DragPayload) => {
     if (payload.kind === "break-new" || payload.kind === "break-move") return payload.length ?? DEFAULT_BREAK_LENGTH;
-    const course = CURRICULUM.find((entry) => entry.id === payload.classId);
+    const course = curriculum.find((entry) => entry.id === payload.classId);
     return course?.duration ?? 60;
   };
 
@@ -617,7 +359,7 @@ export function IntensivePackages() {
       return;
     }
 
-    const course = CURRICULUM.find((entry) => entry.id === payload.classId);
+    const course = curriculum.find((entry) => entry.id === payload.classId);
     if (!course) return;
 
     if (payload.kind === "move") {
@@ -701,7 +443,7 @@ export function IntensivePackages() {
         ...schedule
           .filter((item) => item.day === day)
           .map((item) => {
-            const course = CURRICULUM.find((entry) => entry.id === item.classId);
+            const course = curriculum.find((entry) => entry.id === item.classId);
             return {
               time: item.time,
               text: `- ${formatTime(item.time)}: ${course?.name} (${course?.category}, ${course?.duration} min)${item.levels?.length ? ` [${item.levels.join("/")}]` : ""}`,
@@ -728,10 +470,20 @@ export function IntensivePackages() {
     ].join("\n");
   };
 
-  const sendForConsultation = () => {
-    const text = buildPlanText();
-    window.location.href = `mailto:${CONSULTATION_EMAIL}?subject=${encodeURIComponent("Take 2 intensive consultation")}&body=${encodeURIComponent(text)}`;
-  };
+  const planItems: PlanItem[] = [
+    ...schedule.flatMap((item) => {
+      const course = curriculum.find((entry) => entry.id === item.classId);
+      return course ? [{
+        kind: "class" as const, day: item.day, start: item.time, length: course.duration,
+        name: course.name, category: course.category, levels: item.levels ?? [],
+      }] : [];
+    }),
+    ...breaks.map((item) => ({
+      kind: "break" as const, day: item.day, start: item.start, length: item.end - item.start,
+      name: item.label.trim() || "Break", category: "", levels: [],
+    })),
+  ];
+  const sendForConsultation = () => setShowSubmit(true);
 
   const exportPlan = async () => {
     const text = buildPlanText();
@@ -748,6 +500,7 @@ export function IntensivePackages() {
 
   return (
     <div className="min-h-screen bg-black text-white">
+      <SubmitSchedule open={showSubmit} onOpenChange={setShowSubmit} items={planItems} />
       <Dialog open={showDesktopTip} onOpenChange={handleDesktopTipChange}>
         <DialogContent aria-describedby={undefined} className="max-w-sm border-white/15 bg-[#111] text-white sm:max-w-sm">
           <DialogTitle className="pr-6 font-['Oswald'] text-2xl leading-snug">
@@ -779,7 +532,7 @@ export function IntensivePackages() {
             </div>
             <div className="border-l border-white/10 pl-6 lg:pb-1 lg:pl-8">
               <p className="max-w-xl text-base leading-7 text-white/60">
-                Explore the Take 2 curriculum, find classes for your level, and shape a focused week of training that is entirely your own.
+                {copy("coursesIntro")}
               </p>
             </div>
           </motion.div>
@@ -849,7 +602,7 @@ export function IntensivePackages() {
                   </article>
                 );
               })}
-              {!filteredClasses.length && <p className="border border-dashed border-white/15 px-5 py-12 text-center text-sm text-white/45">No classes match those filters.</p>}
+              {!filteredClasses.length && <p className="border border-dashed border-white/15 px-5 py-12 text-center text-sm text-white/45">{emptyListMessage}</p>}
             </div>
           </div>
         ) : (
@@ -879,11 +632,11 @@ export function IntensivePackages() {
                     <button type="button" aria-label="Remove break" onClick={() => removeBreak(entry.item.id)} className="absolute right-2 top-2 p-2 text-white/35"><X className="h-4 w-4" /></button>
                   </article>
                 );
-                const course = CURRICULUM.find((item) => item.id === entry.item.classId);
+                const course = curriculum.find((item) => item.id === entry.item.classId);
                 if (!course) return null;
                 return (
                   <article key={`${entry.item.classId}-${entry.item.time}`} className="relative overflow-hidden rounded border border-white/10 bg-[#120d0f] px-4 py-3">
-                    <span className={`absolute inset-y-0 left-0 w-1 ${CATEGORY_COLORS[course.category]}`} />
+                    <span className={`absolute inset-y-0 left-0 w-1 ${colorOf(course.category)}`} />
                     <p className="text-[10px] text-white/45">{formatTime(entry.item.time)} – {formatTime(entry.item.time + course.duration)}</p>
                     <h3 className="mt-1 font-['Oswald'] text-xl">{course.name}</h3>
                     <p className="mt-1 text-[9px] uppercase tracking-wider text-red-400">{course.category}{entry.item.levels?.length ? ` · ${entry.item.levels.join(" / ")}` : ""}</p>
@@ -1065,7 +818,7 @@ export function IntensivePackages() {
                         >
                           <div className="flex items-start gap-3.5">
                             <GripVertical className="mt-0.5 h-4 w-4 shrink-0 text-white/25" />
-                            <span className={`mt-0.5 h-9 w-0.5 shrink-0 ${CATEGORY_COLORS[course.category]}`} />
+                            <span className={`mt-0.5 h-9 w-0.5 shrink-0 ${colorOf(course.category)}`} />
                             <div className="min-w-0 flex-1">
                               <div className="mb-1.5 flex flex-wrap items-center gap-2">
                                 <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">{course.category}</span>
@@ -1202,7 +955,7 @@ export function IntensivePackages() {
                 </AnimatePresence>
                 {!filteredClasses.length && (
                   <div className="border border-dashed border-white/15 px-6 py-14 text-center text-white/45">
-                    No classes match those filters. Try a different level or search.
+                    {emptyListMessage}
                   </div>
                 )}
               </div>
@@ -1297,7 +1050,7 @@ export function IntensivePackages() {
 
                           {dayEntries.map((entry) => {
                             if (entry.kind === "class") {
-                              const course = CURRICULUM.find((c) => c.id === entry.item.classId);
+                              const course = curriculum.find((c) => c.id === entry.item.classId);
                               if (!course) return null;
                               const dragKey = `${entry.item.classId}-${entry.item.day}-${entry.item.time}`;
                               return (
@@ -1324,7 +1077,7 @@ export function IntensivePackages() {
                                     draggingKey === dragKey ? "opacity-40" : ""
                                   }`}
                                 >
-                                  <span className={`absolute inset-y-0 left-0 w-0.5 ${CATEGORY_COLORS[course.category]}`} />
+                                  <span className={`absolute inset-y-0 left-0 w-0.5 ${colorOf(course.category)}`} />
                                   <HoverCardTrigger asChild>
                                     <div
                                       tabIndex={0}
@@ -1350,7 +1103,7 @@ export function IntensivePackages() {
                                   </button>
                                 </motion.div>
                                 <HoverCardContent side="right" align="start" sideOffset={8} collisionPadding={12} className="w-72 rounded-none border-white/20 bg-[#0a0a0a] p-0 text-white shadow-2xl">
-                                  <div className={`h-1 ${CATEGORY_COLORS[course.category]}`} />
+                                  <div className={`h-1 ${colorOf(course.category)}`} />
                                   <div className="p-4">
                                     <p className="text-xs text-white/60">{course.category}</p>
                                     <p className="mt-0.5 font-['Oswald'] text-lg leading-tight tracking-wide">{course.name}</p>
@@ -1497,7 +1250,7 @@ export function IntensivePackages() {
                   "Send for consultation" goes straight to our Take 2 team. "Export schedule" lets you share your plan with a parent, studio director, or anyone else.
                 </p>
                 <p className="mt-4 border-t border-white/10 pt-3 text-center text-[11px] italic leading-5 text-white/30">
-                  All times, levels, and details here are just a starting point — we'd love to chat and shape them together with you.
+                  {copy("coursesNote")}
                 </p>
               </div>
             </aside>
@@ -1525,7 +1278,7 @@ export function IntensivePackages() {
           ) : (
             <>
               <GripVertical className="h-3.5 w-3.5 text-red-500" />
-              {CURRICULUM.find((c) => c.id === dragPayload.classId)?.name ?? "Class"}
+              {curriculum.find((c) => c.id === dragPayload.classId)?.name ?? "Class"}
             </>
           )}
         </div>

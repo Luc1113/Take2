@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import * as Tabs from "@radix-ui/react-tabs";
 import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
 import { MEDIA_EVENTS, type Film, type Photo } from "../../lib/mediaEvents";
+import { useCopy } from "../../lib/useContent";
 
 type Selection = { item: Film } | { item: Photo; photos: Photo[] };
 
@@ -10,6 +11,7 @@ const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 const sectionTitle = "font-['Bebas_Neue'] text-4xl tracking-wide md:text-5xl";
 
 export function Media() {
+  const copy = useCopy();
   const [selected, setSelected] = useState<Selection | null>(null);
 
   return <div className="min-h-screen bg-black text-white">
@@ -62,7 +64,7 @@ export function Media() {
 
     <section className="border-t border-white/10 bg-zinc-950 px-5 py-16 text-center sm:px-6">
       <h2 className="font-['Bebas_Neue'] text-5xl tracking-wide md:text-6xl">Make Your <span className="text-red-600">Next Move.</span></h2>
-      <p className="mx-auto mt-3 max-w-lg text-white/65">Bring the Take 2 experience to your dancers.</p>
+      <p className="mx-auto mt-3 max-w-lg text-white/65">{copy("mediaNote")}</p>
       <Link to="/build-schedule/" className="mt-7 inline-block bg-red-600 px-8 py-3 font-['Oswald'] text-sm uppercase tracking-[0.15em] transition-colors hover:bg-red-700">Build Your Experience</Link>
     </section>
 

@@ -2,40 +2,139 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Admins are documents in the `admins` collection whose ID is the person's
-    // Google email in lowercase. Add or remove them in the Firebase console.
+    // People who can use /admin are documents in `admins`, keyed by their
+    // Google email in lowercase: { name, role: 'owner' | 'editor', active, ... }.
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    function me() {
+      return get(/databases/$(database)/documents/admins/$(myEmail())).data;
+    }
     function isAdmin() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(myEmail()))
+        && me().active == true;
+    }
+    function isOwner() {
+      return isAdmin() && me().role == 'owner';
     }
 
     function isText(value, min, max) {
       return value is string && value.size() >= min && value.size() <= max;
     }
-
-    function isValidSignup(data) {
-      return data.keys().hasOnly(['firstName', 'lastName', 'email', 'phone', 'createdAt'])
-        && data.keys().hasAll(['firstName', 'lastName', 'email', 'phone', 'createdAt'])
-        && isText(data.firstName, 1, 80)
-        && isText(data.lastName, 1, 80)
-        && isText(data.email, 5, 254)
-        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
-        && data.email == data.email.lower()
-        && isText(data.phone, 0, 30)
-        && data.phone.matches('^[0-9+() .x-]*$')
-        && data.createdAt == request.time;
+    function isEmail(value) {
+      return isText(value, 5, 254)
+        && value.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && value == value.lower();
+    }
+    function isPhone(value) {
+      return isText(value, 0, 30) && value.matches('^[0-9+() .x-]*$');
     }
 
+    // Visitors can add a signup or a schedule. Only admins can read them.
     match /signups/{signup} {
       allow create: if isValidSignup(request.resource.data);
       allow read, delete: if isAdmin();
+
+      function isValidSignup(data) {
+        return data.keys().hasOnly(['firstName', 'lastName', 'email', 'phone', 'createdAt'])
+          && data.keys().hasAll(['firstName', 'lastName', 'email', 'phone', 'createdAt'])
+          && isText(data.firstName, 1, 80)
+          && isText(data.lastName, 1, 80)
+          && isEmail(data.email)
+          && isPhone(data.phone)
+          && data.createdAt == request.time;
+      }
+    }
+
+    match /schedules/{schedule} {
+      allow create: if isValidSchedule(request.resource.data);
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['new', 'contacted', 'booked', 'closed'];
+
+      function isValidSchedule(data) {
+        return data.keys().hasOnly(['firstName', 'lastName', 'studio', 'email', 'phone', 'message', 'items', 'status', 'createdAt'])
+          && data.keys().hasAll(['firstName', 'lastName', 'studio', 'email', 'phone', 'message', 'items', 'status', 'createdAt'])
+          && isText(data.firstName, 1, 80)
+          && isText(data.lastName, 1, 80)
+          && isText(data.studio, 0, 120)
+          && isEmail(data.email)
+          && isPhone(data.phone)
+          && isText(data.message, 0, 2000)
+          && data.items is list && data.items.size() >= 1 && data.items.size() <= 150
+          && data.status == 'new'
+          && data.createdAt == request.time;
+      }
+    }
+
+    // Everything shown on the public site.
+    match /staff/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /courses/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /site/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && id in ['general', 'copy'];
+    }
+
+    // One document per day of anonymous counts. A visitor can only add 1 at a time, and only for today.
+    match /metrics/{day} {
+      allow read: if isAdmin();
+      allow create: if isRecent() && isCount({}, request.resource.data);
+      allow update: if isRecent() && isCount(resource.data, request.resource.data);
+
+      function isRecent() {
+        let date = timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10]));
+        return day.matches('^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$')
+          && date > request.time - duration.value(2, 'd')
+          && date < request.time + duration.value(1, 'd');
+      }
+      function goesUpByOne(before, after, key) {
+        return after.get(key, 0) is int && (after.get(key, 0) - before.get(key, 0)) in [0, 1];
+      }
+      function isCount(before, after) {
+        return after.keys().hasOnly(['visitors', 'home', 'staff', 'media', 'courses'])
+          && goesUpByOne(before, after, 'visitors')
+          && goesUpByOne(before, after, 'home')
+          && goesUpByOne(before, after, 'staff')
+          && goesUpByOne(before, after, 'media')
+          && goesUpByOne(before, after, 'courses');
+      }
     }
 
     match /admins/{email} {
-      allow get: if request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() == email;
+      allow get: if signedIn() && (myEmail() == email || isOwner());
+      allow list: if isOwner();
+      allow create: if isOwner() && email == email.lower() && isValidAdmin(request.resource.data);
+      // Owners can't change their own role or status or delete themselves, so there is always an owner left.
+      allow update: if (isOwner()
+          && isValidAdmin(request.resource.data)
+          && (email != myEmail()
+            || (request.resource.data.role == resource.data.role && request.resource.data.active == resource.data.active)))
+        || (isAdmin()
+          && email == myEmail()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSignInAt', 'googlePhoto'])
+          && request.resource.data.lastSignInAt == request.time
+          && isText(request.resource.data.googlePhoto, 0, 500));
+      allow delete: if isOwner() && email != myEmail();
+
+      function isValidAdmin(data) {
+        return data.keys().hasOnly(['name', 'role', 'active', 'photo', 'googlePhoto', 'createdAt', 'lastSignInAt'])
+          && isText(data.name, 1, 80)
+          && data.role in ['owner', 'editor']
+          && data.active is bool
+          && isText(data.get('photo', ''), 0, 60000)
+          && data.createdAt is timestamp;
+      }
     }
   }
 }
