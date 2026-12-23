@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  categoryColor, cleanCourse, cleanGeneral, cleanInstagram, cleanStaff, diffRecords, eventLabels, grouped, isEventUpcoming, recentDays,
+  arrangeCourses, categoryColor, cleanCategory, cleanCourse, cleanGeneral, cleanInstagram, cleanStaff, diffRecords, eventLabels, grouped, isEventUpcoming, listCategories, recentDays,
   moveWithinGroup, newYorkDay, newYorkTime, richParagraphs, type General,
 } from "./content.ts";
 
@@ -85,4 +85,22 @@ test("only changed records are saved, and removed ones deleted", () => {
 
 test("recent days end today in New York and cross month ends", () => {
   assert.deepEqual(recentDays(3, new Date("2027-03-02T03:00:00Z")), ["2027-02-27", "2027-02-28", "2027-03-01"]);
+});
+
+test("categories keep their saved order, and unsaved ones follow", () => {
+  assert.deepEqual(listCategories(["Tap", "Hip Hop"], [{ category: "Hip Hop" }, { category: "Jazz" }, { category: "Jazz" }]), ["Tap", "Hip Hop", "Jazz"]);
+  assert.deepEqual(listCategories([], []), []);
+});
+
+test("a course moved to another category lands at its end, and everything is renumbered", () => {
+  const course = (id: string, category: string, order: number) => ({ id, category, order, name: id, levels: [], duration: 60, description: "" });
+  const moved = [course("a", "Two", 0), course("b", "One", 1), course("c", "Two", 2)];
+  assert.deepEqual(arrangeCourses(moved, ["One", "Empty", "Two"]).map((item) => `${item.id}${item.order}`), ["b0", "a1", "c2"]);
+});
+
+test("category names are tidied and can't repeat", () => {
+  assert.deepEqual(cleanCategory("  Tap   Basics ", ["Jazz"]), { value: "Tap Basics" });
+  assert.ok(cleanCategory("jazz", ["Jazz"]).error);
+  assert.ok(cleanCategory(" ", []).error);
+  assert.ok(cleanCategory("x".repeat(61), []).error);
 });

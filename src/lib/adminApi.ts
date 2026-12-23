@@ -80,11 +80,14 @@ export const signOutAdmin = () => signOut(auth);
 
 // --- Content
 
-export async function publishRecords<T extends { id: string }>(kind: "staff" | "courses", changes: { saved: T[]; removed: string[] }) {
+export async function publishRecords<T extends { id: string }>(
+  kind: "staff" | "courses", changes: { saved: T[]; removed: string[] }, settings?: Record<string, unknown>,
+) {
   // One batch, so visitors never see half of an update.
   const batch = writeBatch(db);
   for (const { id, ...data } of changes.saved) batch.set(doc(db, kind, id), data);
   for (const id of changes.removed) batch.delete(doc(db, kind, id));
+  if (settings) batch.set(doc(db, "site", kind), settings);
   await batch.commit();
 }
 export const publishSite = (id: "general" | "copy", data: Record<string, unknown>) => setDoc(doc(db, "site", id), data);

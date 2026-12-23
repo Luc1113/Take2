@@ -1,77 +1,154 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FolderPlus, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { publishRecords } from "../../lib/adminApi";
-import { ALL_LEVELS, categoryColor, cleanCourse, diffRecords, grouped, moveWithinGroup, type Course, type CourseInput } from "../../lib/content";
+import {
+  ALL_LEVELS, arrangeCourses, categoryColor, cleanCategory, cleanCourse, diffRecords, listCategories, moveWithinGroup, type Course, type CourseInput,
+} from "../../lib/content";
+import { fetchDocument } from "../../lib/firestoreRest";
 import { readCourses } from "../../lib/useContent";
 import { DraftPage, useDraft } from "./draft";
-import { EditorModal, Empty, Field, iconButton, inputStyle, primaryButton } from "./ui";
+import { EditorModal, Empty, Field, iconButton, inputStyle, primaryButton, quietButton } from "./ui";
 
-const byCategory = (course: Course) => course.category;
-const publish = (before: Course[], after: Course[]) => publishRecords("courses", diffRecords(before, after));
-/** Keeps each category together, so a new or moved course lands with the rest of its style. */
-const inOrder = (courses: Course[]) => grouped(courses, byCategory).flatMap((group) => group.items).map((course, order) => ({ ...course, order }));
+/** Categories are saved on their own as well, so one can exist before it has any courses. */
+type Catalog = { courses: Course[]; categories: string[] };
+const read = async (): Promise<Catalog> => {
+  const [courses, saved] = await Promise.all([readCourses(), fetchDocument<{ categories: string[] }>("site/courses")]);
+  return { courses, categories: listCategories(saved?.categories ?? [], courses) };
+};
+const publish = (before: Catalog, after: Catalog) =>
+  publishRecords("courses", diffRecords(before.courses, after.courses), { categories: after.categories });
+
+const NEW_CATEGORY = "\n new"; // Can't match a real name, because names have their spaces tidied.
+type Naming = { rename?: string; moveIn?: Course };
 
 export function CoursesTab() {
-  const draft = useDraft(readCourses, publish);
-  const [editing, setEditing] = useState<Course | "new" | null>(null);
+  const draft = useDraft(read, publish);
+  const [editing, setEditing] = useState<{ course?: Course; category?: string } | null>(null);
+  const [naming, setNaming] = useState<Naming | null>(null);
   const [query, setQuery] = useState("");
-  const courses = draft.value ?? [];
-  const groups = grouped(courses, byCategory);
-  const categories = groups.map((group) => group.name);
+  const [announcement, setAnnouncement] = useState("");
+  const { courses, categories } = draft.value ?? { courses: [], categories: [] };
+  const inUse = listCategories([], courses);
   const search = query.trim().toLowerCase();
-  const visible = groups.map((group) => ({ ...group, items: group.items.filter((course) => `${course.name} ${course.category} ${course.description}`.toLowerCase().includes(search)) })).filter((group) => group.items.length);
+  const visible = categories
+    .map((name) => ({ name, items: courses.filter((course) => course.category === name && `${course.name} ${name} ${course.description}`.toLowerCase().includes(search)) }))
+    .filter((group) => group.items.length || !search);
 
-  const handleDone = (input: CourseInput) => {
-    draft.change(inOrder(editing === "new" || !editing
-      ? [...courses, { ...input, id: crypto.randomUUID(), order: 0 }]
-      : courses.map((course) => (course.id === editing.id ? { ...course, ...input } : course))));
+  const change = (nextCourses: Course[], nextCategories = categories) => {
+    const all = listCategories(nextCategories, nextCourses);
+    draft.change({ courses: arrangeCourses(nextCourses, all), categories: all });
+  };
+  /** Goes after the courses already in that category. */
+  const moveTo = (course: Course, category: string, nextCategories = categories) => {
+    change([...courses.filter((item) => item.id !== course.id), { ...course, category }], nextCategories);
+    setAnnouncement(`${course.name} moved to ${category}.`);
+  };
+  const step = (course: Course, by: -1 | 1) => change(moveWithinGroup(courses, course.id, by, (item) => item.category));
+
+  const handleCourse = (input: CourseInput) => {
+    const before = editing?.course;
+    if (!before) change([...courses, { ...input, id: crypto.randomUUID(), order: 0 }]);
+    else if (before.category !== input.category) moveTo({ ...before, ...input }, input.category);
+    else change(courses.map((course) => (course.id === before.id ? { ...course, ...input } : course)));
     setEditing(null);
+  };
+  const handleCategory = (name: string) => {
+    const { rename, moveIn } = naming ?? {};
+    if (rename) change(courses.map((course) => (course.category === rename ? { ...course, category: name } : course)), categories.map((item) => (item === rename ? name : item)));
+    else if (moveIn) moveTo(moveIn, name, [...categories, name]);
+    else change(courses, [...categories, name]);
+    setNaming(null);
   };
 
   return (
-    <DraftPage title="Courses" note="The classes people can add on Build Your Experience." draft={draft} pages={[{ label: "Build Your Experience", path: "/build-schedule/" }]} toPreview={(value) => ({ courses: value })}>
+    <DraftPage title="Courses" note="The classes people can add on Build Your Experience." draft={draft} pages={[{ label: "Build Your Experience", path: "/build-schedule/" }]} toPreview={(value) => ({ courses: value.courses })}>
       <div className="flex flex-wrap gap-3">
-        <button type="button" onClick={() => setEditing("new")} className={primaryButton}><Plus className="h-4 w-4" />Add course</button>
-        <div className="relative min-w-0 flex-1 sm:max-w-md">
+        <button type="button" onClick={() => setEditing({})} className={primaryButton}><Plus className="h-4 w-4" />Add course</button>
+        <button type="button" onClick={() => { setQuery(""); setNaming({}); }} className={quietButton}><FolderPlus className="h-4 w-4" />Add category</button>
+        <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/55" />
           <input type="search" aria-label="Search courses" placeholder="Search courses" value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputStyle} pl-10`} />
         </div>
       </div>
-      {!visible.length && <div className="mt-6"><Empty>{courses.length ? <>No courses match &ldquo;{query}&rdquo;.</> : "No courses yet."}</Empty></div>}
+      <p role="status" className="sr-only">{announcement}</p>
+      {!visible.length && <div className="mt-6"><Empty>{search ? <>No courses match &ldquo;{query}&rdquo;.</> : "No courses yet."}</Empty></div>}
       {visible.map((group) => (
-        <section key={group.name} className="mt-8">
-          <h2 className="mb-3 flex items-center gap-3 text-xl font-medium"><span className={`h-5 w-1.5 ${categoryColor(group.name, categories)}`} />{group.name}</h2>
-          <ul className="divide-y divide-white/10 border border-white/15">
+        <section key={group.name} aria-label={group.name} className="mt-8">
+          <div className="mb-2 flex items-center gap-3">
+            <span className={`h-5 w-1.5 shrink-0 ${inUse.includes(group.name) ? categoryColor(group.name, inUse) : "bg-white/30"}`} />
+            <h2 className="min-w-0 break-words text-xl font-medium">{group.name}</h2>
+            <div className="flex">
+              <button type="button" aria-label={`Rename ${group.name}`} onClick={() => setNaming({ rename: group.name })} className={iconButton}><Pencil className="h-4 w-4" /></button>
+              {!inUse.includes(group.name) && <button type="button" aria-label={`Remove category ${group.name}`} onClick={() => change(courses, categories.filter((name) => name !== group.name))} className={iconButton}><Trash2 className="h-4 w-4" /></button>}
+            </div>
+          </div>
+          {!group.items.length && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-dashed border-white/25 p-4">
+              <p className="text-white/75">No courses here yet. Visitors won&apos;t see this category until it has one.</p>
+              <button type="button" onClick={() => setEditing({ category: group.name })} className={quietButton}><Plus className="h-4 w-4" />Add course here</button>
+            </div>
+          )}
+          <ul className="divide-y divide-white/10 border border-white/15 empty:hidden">
             {group.items.map((course, index) => (
-              <li key={course.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 pl-4 sm:flex-nowrap">
-                <div className="min-w-0 flex-1">
+              <li key={course.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 pl-4 sm:flex-nowrap">
+                <div className="min-w-0 flex-1 basis-full sm:basis-0">
                   <p className="break-words font-medium">{course.name}</p>
                   <p className="text-white/70">{course.duration} min · {course.levels.join(", ")}</p>
                 </div>
-                <div className="flex w-full justify-end sm:w-auto">
+                <div className="flex w-full items-center justify-end sm:w-auto">
+                  <select
+                    aria-label={`Move ${course.name} (${course.category}) to another category`}
+                    value=""
+                    onChange={(event) => (event.target.value === NEW_CATEGORY ? setNaming({ moveIn: course }) : moveTo(course, event.target.value))}
+                    className={`${inputStyle} mr-auto h-10! w-32! sm:mr-2`}
+                  >
+                    <option value="" disabled hidden>Move to...</option>
+                    {categories.filter((name) => name !== course.category).map((name) => <option key={name} value={name}>{name}</option>)}
+                    <option value={NEW_CATEGORY}>New category...</option>
+                  </select>
                   {!search && <>
-                    <button type="button" aria-label={`Move ${course.name} up`} disabled={index === 0} onClick={() => draft.change(inOrder(moveWithinGroup(courses, course.id, -1, byCategory)))} className={iconButton}><ArrowUp className="h-4 w-4" /></button>
-                    <button type="button" aria-label={`Move ${course.name} down`} disabled={index === group.items.length - 1} onClick={() => draft.change(inOrder(moveWithinGroup(courses, course.id, 1, byCategory)))} className={iconButton}><ArrowDown className="h-4 w-4" /></button>
+                    <button type="button" aria-label={`Move ${course.name} up`} disabled={index === 0} onClick={() => step(course, -1)} className={iconButton}><ArrowUp className="h-4 w-4" /></button>
+                    <button type="button" aria-label={`Move ${course.name} down`} disabled={index === group.items.length - 1} onClick={() => step(course, 1)} className={iconButton}><ArrowDown className="h-4 w-4" /></button>
                   </>}
-                  <button type="button" aria-label={`Edit ${course.name} (${course.category})`} onClick={() => setEditing(course)} className={iconButton}><Pencil className="h-4 w-4" /></button>
-                  <button type="button" aria-label={`Remove ${course.name} (${course.category})`} onClick={() => draft.change(inOrder(courses.filter((item) => item.id !== course.id)))} className={iconButton}><Trash2 className="h-4 w-4" /></button>
+                  <button type="button" aria-label={`Edit ${course.name} (${course.category})`} onClick={() => setEditing({ course })} className={iconButton}><Pencil className="h-4 w-4" /></button>
+                  <button type="button" aria-label={`Remove ${course.name} (${course.category})`} onClick={() => change(courses.filter((item) => item.id !== course.id))} className={iconButton}><Trash2 className="h-4 w-4" /></button>
                 </div>
               </li>
             ))}
           </ul>
         </section>
       ))}
-      {editing && <CourseEditor course={editing === "new" ? null : editing} categories={categories} onDone={handleDone} onClose={() => setEditing(null)} />}
+      {editing && <CourseEditor course={editing.course} startIn={editing.category} categories={categories} onDone={handleCourse} onClose={() => setEditing(null)} />}
+      {naming && <CategoryEditor naming={naming} categories={categories} onDone={handleCategory} onClose={() => setNaming(null)} />}
     </DraftPage>
+  );
+}
+
+function CategoryEditor({ naming, categories, onDone, onClose }: { naming: Naming; categories: string[]; onDone: (name: string) => void; onClose: () => void }) {
+  const start = naming.rename ?? "";
+  const [name, setName] = useState(start);
+  const [error, setError] = useState<string>();
+  const handleSubmit = () => {
+    const { value, error: found } = cleanCategory(name, categories.filter((item) => item !== naming.rename));
+    setError(found);
+    if (!found) onDone(value);
+  };
+  return (
+    <EditorModal title={naming.rename ? "Rename category" : "Add category"} submitLabel="Done" dirty={name !== start} onSubmit={handleSubmit} onClose={onClose}>
+      <Field label="Category name" error={error} hint={naming.moveIn && `${naming.moveIn.name} will move into it.`}>
+        {(props) => <input {...props} value={name} onChange={(event) => { setName(event.target.value); setError(undefined); }} className={inputStyle} />}
+      </Field>
+    </EditorModal>
   );
 }
 
 const LENGTHS = Array.from({ length: 16 }, (_, index) => (index + 1) * 15);
 const BLANK: CourseInput = { name: "", category: "", levels: [], duration: 60, description: "" };
 
-function CourseEditor({ course, categories, onDone, onClose }: { course: Course | null; categories: string[]; onDone: (input: CourseInput) => void; onClose: () => void }) {
+function CourseEditor({ course, startIn = "", categories, onDone, onClose }: { course?: Course; startIn?: string; categories: string[]; onDone: (input: CourseInput) => void; onClose: () => void }) {
   const [start] = useState<CourseInput>(() => course
-    ? { name: course.name, category: course.category, levels: course.levels, duration: course.duration, description: course.description } : BLANK);
+    ? { name: course.name, category: course.category, levels: course.levels, duration: course.duration, description: course.description } : { ...BLANK, category: startIn });
+  const [isNewCategory, setIsNewCategory] = useState(!categories.length);
   const [form, setForm] = useState(start);
   const [errors, setErrors] = useState<ReturnType<typeof cleanCourse>["errors"]>({});
   const set = <K extends keyof CourseInput>(key: K, value: CourseInput[K]) => {
@@ -80,6 +157,10 @@ function CourseEditor({ course, categories, onDone, onClose }: { course: Course 
   };
   const handleSubmit = () => {
     const { value, errors: found } = cleanCourse(form);
+    if (isNewCategory) {
+      const typed = cleanCategory(form.category, categories);
+      if (typed.error) found.category = typed.error;
+    }
     setErrors(found);
     if (!Object.keys(found).length) onDone(value);
   };
@@ -88,10 +169,16 @@ function CourseEditor({ course, categories, onDone, onClose }: { course: Course 
     <EditorModal title={course ? `Edit ${course.name}` : "Add course"} submitLabel="Done" dirty={JSON.stringify(form) !== JSON.stringify(start)} onSubmit={handleSubmit} onClose={onClose}>
       <Field label="Name" error={errors.name}>{(props) => <input {...props} value={form.name} onChange={(event) => set("name", event.target.value)} className={inputStyle} />}</Field>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Category" error={errors.category} hint="Pick one or type a new one.">{(props) => <>
-          <input {...props} list="course-categories" value={form.category} onChange={(event) => set("category", event.target.value)} className={inputStyle} />
-          <datalist id="course-categories">{categories.map((name) => <option key={name} value={name} />)}</datalist>
-        </>}</Field>
+        <Field label="Category" error={errors.category} hint={isNewCategory ? "Name the new category." : undefined}>{(props) => isNewCategory
+          ? <input {...props} autoFocus={categories.length > 0} value={form.category} onChange={(event) => set("category", event.target.value)} className={inputStyle} />
+          : (
+            <select {...props} value={form.category} onChange={(event) => { const isNew = event.target.value === NEW_CATEGORY; setIsNewCategory(isNew); set("category", isNew ? "" : event.target.value); }} className={inputStyle}>
+              <option value="" disabled hidden>Pick a category</option>
+              {categories.map((name) => <option key={name} value={name}>{name}</option>)}
+              <option value={NEW_CATEGORY}>New category...</option>
+            </select>
+          )}
+        </Field>
         <Field label="Length" error={errors.duration}>{(props) => (
           <select {...props} value={form.duration} onChange={(event) => set("duration", Number(event.target.value))} className={inputStyle}>
             {LENGTHS.map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}

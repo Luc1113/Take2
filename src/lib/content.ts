@@ -60,7 +60,7 @@ export function cleanCourse(input: CourseInput): Cleaned<CourseInput> {
   const errors: Errors<CourseInput> = {};
   if (!value.name) errors.name = "Enter a course name.";
   else if (value.name.length > 100) errors.name = "Keep the name under 100 characters.";
-  if (!value.category) errors.category = "Pick a category or type a new one.";
+  if (!value.category) errors.category = "Pick a category.";
   else if (value.category.length > 60) errors.category = "Keep the category under 60 characters.";
   if (!value.levels.length) errors.levels = "Pick at least one level.";
   if (!Number.isInteger(value.duration / 15) || value.duration < 15 || value.duration > 240) errors.duration = "Pick a length.";
@@ -136,6 +136,23 @@ export function grouped<T>(items: T[], groupOf: (item: T) => string): { name: st
   const groups = new Map<string, T[]>();
   for (const item of items) groups.set(groupOf(item), [...(groups.get(groupOf(item)) ?? []), item]);
   return [...groups].map(([name, list]) => ({ name, items: list }));
+}
+
+/** Every category: the saved ones in their own order, then any a course uses that isn't saved yet. */
+export const listCategories = (saved: string[], courses: { category: string }[]) =>
+  [...new Set([...saved, ...courses.map((course) => course.category)])];
+
+/** Puts courses in category order and numbers them. Within a category they keep the order they had. */
+export const arrangeCourses = (courses: Course[], categories: string[]): Course[] =>
+  categories.flatMap((name) => courses.filter((course) => course.category === name)).map((course, order) => ({ ...course, order }));
+
+/** Checks a category name. `others` are the names already taken. */
+export function cleanCategory(input: string, others: string[]): { value: string; error?: string } {
+  const value = squeeze(input);
+  if (!value) return { value, error: "Enter a category name." };
+  if (value.length > 60) return { value, error: "Keep the name under 60 characters." };
+  if (others.some((name) => name.toLowerCase() === value.toLowerCase())) return { value, error: "There's already a category with that name." };
+  return { value };
 }
 
 /** Moves an item one place within its group. Returns the same list if it is already at the end. */
