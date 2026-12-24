@@ -60,7 +60,7 @@ export function SignupForm() {
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} onInput={clearError(setErrors)} noValidate className="relative border border-white/15 bg-[#0a0a0a] p-6 sm:p-8">
-      <h3 className="font-['Oswald'] text-xl uppercase tracking-[0.1em]">Join the Mailing List</h3>
+      <h3 className="font-['Oswald'] text-xl uppercase tracking-[0.1em]">Join Our Mailing List</h3>
       <p className="mt-2 text-white/75">{copy("listIntro")}</p>
       <div className="mt-6 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
         {FIELDS.map((field) => <FormField key={field.name} idPrefix="signup" error={errors[field.name]} {...field} />)}

@@ -44,7 +44,7 @@ function Block({ item, color }: { item: PlanItem; color: string }) {
   const title = [item.name, item.category, times, item.levels.join(", ")].filter(Boolean).join("\n");
   if (item.kind === "break") {
     return (
-      <div title={title} style={blockBox(item.start, item.length)} className="absolute inset-x-1 flex flex-col justify-center overflow-hidden border border-dashed border-amber-500/40 bg-[#17110a] px-1.5 leading-tight">
+      <div title={title} style={blockBox(item.start, item.length)} className="absolute inset-x-1 flex flex-col justify-center overflow-hidden border border-amber-500/40 bg-[#17110a] px-1.5 leading-tight">
         <p className={`truncate font-medium text-amber-400 ${isShort ? "text-[10px] leading-none" : "text-xs"}`}>{item.name}{isShort && ` · ${item.length} min`}</p>
         {!isShort && <p className="truncate text-[11px] text-white/70">{formatTime(item.start)}</p>}
       </div>

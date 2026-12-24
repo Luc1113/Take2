@@ -60,7 +60,7 @@ export function MediaTab() {
 
   return (
     <DraftPage title="Photos & Videos" note="The events on the Media page, and what's in them." draft={draft} pages={[{ label: "Media", path: "/media/" }]} toPreview={(media) => ({ media })}>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border border-dashed border-white/25 px-4 py-3.5">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <UploadSoon label="Upload photos or videos" />
         <p className="min-w-0 flex-1 basis-72 text-white/75">You can&apos;t upload new files yet. For now, add videos with a YouTube link and arrange the photos that are already on the site.</p>
       </div>
@@ -71,8 +71,7 @@ export function MediaTab() {
         <div className="flex flex-wrap items-center gap-x-5 gap-y-4 border border-white/15 p-3">
           <video controls muted playsInline preload="none" poster={homeMontagePoster} src={homeMontage} aria-label="Homepage video" className="aspect-video w-full bg-black sm:w-72" />
           <div className="min-w-0 flex-1 basis-60">
-            <p className="font-medium">Banner montage</p>
-            <p className="mb-3 text-white/70">Plays without sound behind the headline on the homepage.</p>
+            <p className="mb-3 font-medium">Banner montage</p>
             <UploadSoon label="Replace video" />
           </div>
         </div>

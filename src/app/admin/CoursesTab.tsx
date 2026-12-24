@@ -80,7 +80,7 @@ export function CoursesTab() {
             </div>
           </div>
           {!group.items.length && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border border-dashed border-white/25 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 py-1">
               <p className="text-white/75">No courses here yet. Visitors won&apos;t see this category until it has one.</p>
               <button type="button" onClick={() => setEditing({ category: group.name })} className={quietButton}><Plus className="h-4 w-4" />Add course here</button>
             </div>

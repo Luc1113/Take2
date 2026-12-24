@@ -986,7 +986,7 @@ export function IntensivePackages() {
                 )}
               </div>
 
-              <div className="mb-3 flex items-center justify-between gap-3 border border-dashed border-amber-500/30 bg-amber-500/[0.04] px-3 py-2.5">
+              <div className="mb-3 flex items-center justify-between gap-3">
                 <div
                   onPointerDown={(event) => beginDrag(event, { kind: "break-new", length: DEFAULT_BREAK_LENGTH })}
                   style={{ touchAction: "none" }}
@@ -1140,7 +1140,7 @@ export function IntensivePackages() {
                                 }
                                 title={isEditing ? undefined : `${entry.item.label}, ${formatTime(entry.item.start)}–${formatTime(entry.item.end)}`}
                                 style={{ touchAction: "none", ...blockBox(entry.item.start, length) }}
-                                className={`group absolute inset-x-1 flex flex-col justify-center border border-dashed border-amber-500/40 bg-[#17110a] px-1.5 text-left leading-tight transition hover:border-amber-500/70 ${
+                                className={`group absolute inset-x-1 flex flex-col justify-center border border-amber-500/40 bg-[#17110a] px-1.5 text-left leading-tight transition hover:border-amber-500/70 ${
                                   isEditing ? "z-30 overflow-visible" : "z-10 cursor-grab overflow-hidden active:cursor-grabbing"
                                 } ${draggingKey === entry.item.id ? "opacity-40" : ""}`}
                               >
