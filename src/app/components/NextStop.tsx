@@ -20,7 +20,7 @@ export function NextStop() {
             <p className="mt-8 max-w-md text-lg leading-8 text-white/75">{copy("noEvent")}</p>
           )}
         </div>
-        <SignupForm />
+        {!general?.pauseSignups && <SignupForm />}
       </div>
     </section>
   );

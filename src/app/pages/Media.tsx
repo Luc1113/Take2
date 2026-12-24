@@ -2,16 +2,21 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import * as Tabs from "@radix-ui/react-tabs";
 import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
-import { MEDIA_EVENTS, type Film, type Photo } from "../../lib/mediaEvents";
-import { useCopy } from "../../lib/useContent";
+import { shortEventDate, videoSrc, videoStill, visibleEvents, type Photo, type Video } from "../../lib/media";
+import { photoUrl } from "../../lib/mediaEvents";
+import { useCopy, useMedia } from "../../lib/useContent";
 
-type Selection = { item: Film } | { item: Photo; photos: Photo[] };
+type Selection = { video: Video } | { photos: Photo[]; index: number };
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500";
 const sectionTitle = "font-['Bebas_Neue'] text-4xl tracking-wide md:text-5xl";
 
 export function Media() {
   const copy = useCopy();
+  const saved = useMedia();
+  const events = visibleEvents(saved ?? []);
+  const [tab, setTab] = useState("");
+  const active = events.some((event) => event.id === tab) ? tab : events[0]?.id;
   const [selected, setSelected] = useState<Selection | null>(null);
 
   return <div className="min-h-screen bg-black text-white">
@@ -20,47 +25,48 @@ export function Media() {
       <div className="mt-6 h-0.5 w-24 bg-red-600" />
     </header>
 
-    <Tabs.Root defaultValue={MEDIA_EVENTS[0].id} className="mx-auto max-w-7xl px-5 pb-20 pt-10 sm:px-6">
-      <Tabs.List aria-label="Events" className="grid border border-white/15 sm:grid-cols-3">
-        {MEDIA_EVENTS.map((event) => (
-          <Tabs.Trigger key={event.id} value={event.id} className={`group flex items-baseline justify-between gap-3 border-b border-white/15 px-4 py-3.5 text-left font-['Oswald'] uppercase tracking-wider text-white/75 transition-colors last:border-b-0 hover:bg-white/10 hover:text-white data-[state=active]:bg-red-600 data-[state=active]:text-white sm:block sm:border-b-0 sm:border-r sm:px-5 sm:py-4 sm:last:border-r-0 ${focusRing}`}>
-            <span className="block text-base sm:text-lg">{event.name}</span>
-            <span className="block text-sm text-white/65 group-data-[state=active]:text-white">{event.date}</span>
+    {!events.length && <p role="status" className="mx-auto min-h-[50vh] max-w-7xl px-5 pt-10 text-lg text-white/65 sm:px-6">{saved ? "New photos and films are on the way." : "Loading..."}</p>}
+    {events.length > 0 && <Tabs.Root value={active} onValueChange={setTab} className="mx-auto max-w-7xl px-5 pb-20 pt-10 sm:px-6">
+      <Tabs.List aria-label="Events" className="flex flex-col gap-px border border-white/15 bg-white/15 sm:flex-row sm:flex-wrap">
+        {events.map((event) => (
+          <Tabs.Trigger key={event.id} value={event.id} className={`group flex items-baseline justify-between gap-3 bg-black px-4 py-3.5 text-left font-['Oswald'] uppercase tracking-wider text-white/75 transition-colors hover:bg-[#1a1a1a] hover:text-white data-[state=active]:bg-red-600 data-[state=active]:text-white sm:block sm:min-w-0 sm:flex-1 sm:basis-52 sm:px-5 sm:py-4 ${focusRing}`}>
+            <span className="block min-w-0 break-words text-base sm:text-lg">{event.name}</span>
+            <span className="block shrink-0 text-sm text-white/65 group-data-[state=active]:text-white">{shortEventDate(event.date)}</span>
           </Tabs.Trigger>
         ))}
       </Tabs.List>
 
-      {MEDIA_EVENTS.map((event) => (
+      {events.map((event) => (
         <Tabs.Content key={event.id} value={event.id} className="pt-10 outline-none">
-          {event.films.length > 0 && <section className="mb-14">
+          {event.videos.length > 0 && <section className="mb-14">
             <h2 className={sectionTitle}>Videos</h2>
             <div className="mt-5 grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-              {event.films.map((film) => (
-                <button key={film.src} type="button" onClick={() => setSelected({ item: film })} aria-label={`Play video: ${film.title}`} className={`group self-start text-left ${focusRing}`}>
+              {event.videos.map((video) => (
+                <button key={videoSrc(video)} type="button" onClick={() => setSelected({ video })} aria-label={`Play video: ${video.title}`} className={`group self-start text-left ${focusRing}`}>
                   <span className="relative block aspect-video overflow-hidden bg-zinc-900">
-                    <img src={film.thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <img src={videoStill(video)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                     <span className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-red-600 shadow-lg transition-transform group-hover:scale-110"><Play className="ml-1 h-6 w-6 fill-white" /></span>
-                    <span className="absolute bottom-2 right-2 bg-black/80 px-2 py-0.5 text-sm">{film.duration}</span>
+                    {video.duration && <span className="absolute bottom-2 right-2 bg-black/80 px-2 py-0.5 text-sm">{video.duration}</span>}
                   </span>
-                  <span className="mt-3 block font-['Oswald'] text-lg leading-snug">{film.title}</span>
+                  <span className="mt-3 block font-['Oswald'] text-lg leading-snug">{video.title}</span>
                 </button>
               ))}
             </div>
           </section>}
 
-          <section>
+          {event.photos.length > 0 && <section>
             <h2 className={sectionTitle}>Photos</h2>
             <div className="mt-5 grid grid-flow-dense grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-              {event.photos.map((photo) => (
-                <button key={photo.full} type="button" onClick={() => setSelected({ item: photo, photos: event.photos })} aria-label={`View photo: ${photo.alt}`} className={`group relative h-full w-full overflow-hidden bg-zinc-900 ${photo.wide ? "col-span-2 aspect-[8/5]" : "aspect-[4/5]"} ${focusRing}`}>
-                  <img src={photo.thumb} alt={photo.alt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              {event.photos.map((photo, index) => (
+                <button key={photo.file} type="button" onClick={() => setSelected({ photos: event.photos, index })} aria-label={`View photo: ${photo.alt}`} className={`group relative h-full w-full overflow-hidden bg-zinc-900 ${photo.wide ? "col-span-2 aspect-[8/5]" : "aspect-[4/5]"} ${focusRing}`}>
+                  <img src={photoUrl(photo.file, "thumb")} alt={photo.alt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 </button>
               ))}
             </div>
-          </section>
+          </section>}
         </Tabs.Content>
       ))}
-    </Tabs.Root>
+    </Tabs.Root>}
 
     <section className="border-t border-white/10 bg-zinc-950 px-5 py-16 text-center sm:px-6">
       <h2 className="font-['Bebas_Neue'] text-5xl tracking-wide md:text-6xl">Make Your <span className="text-red-600">Next Move.</span></h2>
@@ -73,12 +79,12 @@ export function Media() {
 }
 
 function Viewer({ selected, onChange }: { selected: Selection; onChange: (next: Selection | null) => void }) {
-  const { item } = selected;
-  const photos = "photos" in selected ? selected.photos : [];
-  const index = item.kind === "photo" ? photos.indexOf(item) : -1;
-  const title = item.kind === "photo" ? item.alt : item.title;
+  const video = "video" in selected ? selected.video : null;
+  const { photos, index } = "photos" in selected ? selected : { photos: [], index: 0 };
+  const photo = photos[index];
+  const title = video ? video.title : photo.alt;
   const step = (direction: -1 | 1) => {
-    if (index >= 0) onChange({ item: photos[(index + direction + photos.length) % photos.length], photos });
+    if (photo) onChange({ photos, index: (index + direction + photos.length) % photos.length });
   };
 
   useEffect(() => {
@@ -101,11 +107,12 @@ function Viewer({ selected, onChange }: { selected: Selection; onChange: (next: 
   const roundButton = "absolute z-10 rounded-full bg-black/70 p-2 text-white hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-white";
   return <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-3 sm:p-8" onClick={() => onChange(null)}>
     <button type="button" autoFocus aria-label="Close" onClick={() => onChange(null)} className={`${roundButton} right-4 top-4`}><X className="h-6 w-6" /></button>
-    {item.kind === "photo" ? <>
+    {!video ? <>
       <button type="button" aria-label="Previous photo" onClick={(event) => { event.stopPropagation(); step(-1); }} className={`${roundButton} left-3 top-1/2 sm:left-6`}><ChevronLeft className="h-6 w-6" /></button>
-      <img src={item.full} alt={item.alt} onClick={(event) => event.stopPropagation()} className="max-h-[85vh] max-w-full object-contain" />
+      <img src={photoUrl(photo.file, "full")} alt={photo.alt} onClick={(event) => event.stopPropagation()} className="max-h-[85vh] max-w-full object-contain" />
       <button type="button" aria-label="Next photo" onClick={(event) => { event.stopPropagation(); step(1); }} className={`${roundButton} right-3 top-1/2 sm:right-6`}><ChevronRight className="h-6 w-6" /></button>
-    </> : <video key={item.src} controls autoPlay playsInline preload="metadata" poster={item.thumb} onClick={(event) => event.stopPropagation()} className="max-h-[80vh] w-full max-w-5xl bg-black"><source src={item.src} type="video/mp4" />Your browser does not support video playback.</video>}
-    <p className="absolute inset-x-4 bottom-3 text-center text-sm text-white/80 sm:bottom-5">{item.kind === "photo" ? `${index + 1} of ${photos.length}` : item.title}</p>
+    </> : video.source === "youtube" ? <iframe src={videoSrc(video)} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full max-w-[min(64rem,142vh)] border-0 bg-black" />
+      : <video controls autoPlay playsInline preload="metadata" poster={videoStill(video)} onClick={(event) => event.stopPropagation()} className="max-h-[80vh] w-full max-w-5xl bg-black"><source src={videoSrc(video)} type="video/mp4" />Your browser does not support video playback.</video>}
+    <p className="absolute inset-x-4 bottom-3 text-center text-sm text-white/80 sm:bottom-5">{video ? title : `${index + 1} of ${photos.length}`}</p>
   </div>;
 }

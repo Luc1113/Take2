@@ -83,12 +83,19 @@ service cloud.firestore {
     }
     match /site/{id} {
       allow read: if true;
-      allow create, update: if isAdmin() && id in ['general', 'copy', 'courses'];
+      allow create, update: if isAdmin() && id in ['general', 'copy', 'courses', 'media']
+        && (id != 'general' || isOwner() || isOffline(request.resource) == isOffline(resource));
+
+      // Only owners can take the site offline or bring it back.
+      function isOffline(entry) {
+        return entry != null && entry.data.get('offline', false) == true;
+      }
     }
 
     // One document per day of anonymous counts. A visitor can only add 1 at a time, and only for today.
     match /metrics/{day} {
       allow read: if isAdmin();
+      allow delete: if isOwner();
       allow create: if isRecent() && isCount({}, request.resource.data);
       allow update: if isRecent() && isCount(resource.data, request.resource.data);
 

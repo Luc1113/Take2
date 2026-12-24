@@ -10,6 +10,7 @@ import { DashboardTab } from "../admin/DashboardTab";
 import { UnsavedContext } from "../admin/draft";
 import { GeneralTab } from "../admin/GeneralTab";
 import { MailingListTab } from "../admin/MailingListTab";
+import { MediaTab } from "../admin/MediaTab";
 import { MetricsTab } from "../admin/MetricsTab";
 import { useOutreach, type Outreach } from "../admin/outreach";
 import { SchedulesTab } from "../admin/SchedulesTab";
@@ -17,12 +18,12 @@ import { StaffTab } from "../admin/StaffTab";
 import { Avatar, quietButton, UnsavedDialog } from "../admin/ui";
 import { UsersTab } from "../admin/UsersTab";
 
-type Tab = { id: string; label: string; icon: LucideIcon; ownersOnly?: boolean; render?: (props: { outreach: Outreach; me: AdminUser }) => ReactNode };
+type Tab = { id: string; label: string; icon: LucideIcon; ownersOnly?: boolean; render: (props: { outreach: Outreach; me: AdminUser }) => ReactNode };
 const GROUPS: { name?: string; tabs: Tab[] }[] = [
   { tabs: [{ id: "dashboard", label: "Dashboard", icon: LayoutDashboard, render: ({ outreach, me }) => <DashboardTab outreach={outreach} name={me.name} /> }] },
   { name: "Content", tabs: [
     { id: "staff", label: "Staff", icon: Users, render: () => <StaffTab /> },
-    { id: "photos", label: "Photos", icon: Images },
+    { id: "media", label: "Photos & Videos", icon: Images, render: () => <MediaTab /> },
     { id: "copy", label: "Copy", icon: Type, render: () => <CopyTab /> },
     { id: "courses", label: "Courses", icon: BookOpen, render: () => <CoursesTab /> },
   ] },
@@ -32,7 +33,7 @@ const GROUPS: { name?: string; tabs: Tab[] }[] = [
     { id: "schedules", label: "Submitted Schedules", icon: CalendarCheck, render: ({ outreach }) => <SchedulesTab outreach={outreach} /> },
   ] },
   { name: "Settings", tabs: [
-    { id: "general", label: "General", icon: Settings, render: () => <GeneralTab /> },
+    { id: "general", label: "General", icon: Settings, render: ({ outreach, me }) => <GeneralTab outreach={outreach} isOwner={me.role === "owner"} /> },
     { id: "users", label: "Users", icon: UserCog, ownersOnly: true, render: ({ me }) => <UsersTab myEmail={me.email} /> },
   ] },
 ];
@@ -107,7 +108,7 @@ function Workspace({ me }: { me: AdminUser }) {
   const [isLeaving, setIsLeaving] = useState(false);
   const unsaved = useRef(false);
   const canSee = (tab: Tab) => !tab.ownersOnly || me.role === "owner";
-  const tabs = GROUPS.flatMap((group) => group.tabs).filter((tab) => tab.render && canSee(tab));
+  const tabs = GROUPS.flatMap((group) => group.tabs).filter(canSee);
   const current = tabs.find((tab) => `#${tab.id}` === hash) ?? tabs[0];
   const waiting = outreach.data?.schedules.filter((item) => item.status === "new").length ?? 0;
 
@@ -135,20 +136,18 @@ function Workspace({ me }: { me: AdminUser }) {
             {GROUPS.map((group, index) => (
               <div key={group.name ?? "main"} className={index ? "mt-5" : ""}>
                 {group.name && <p className="px-4 pb-1.5 text-sm font-medium text-white/60 sm:px-6">{group.name}</p>}
-                {group.tabs.filter(canSee).map((tab) => tab.render ? (
+                {group.tabs.filter(canSee).map((tab) => (
                   <Link key={tab.id} to={`#${tab.id}`} aria-current={tab === current ? "page" : undefined} className={`flex items-center gap-3 px-4 py-2.5 transition-colors sm:px-6 ${tab === current ? "bg-white/10 font-medium text-white" : "text-white/75 hover:bg-white/5 hover:text-white"}`}>
                     <tab.icon className={`h-5 w-5 shrink-0 ${tab === current ? "text-red-500" : ""}`} />
                     {tab.label}
                     {tab.id === "schedules" && waiting > 0 && <span className="ml-auto min-w-6 rounded-full bg-red-600 px-1.5 text-center text-sm font-medium leading-6 text-white">{waiting}<span className="sr-only"> new</span></span>}
                   </Link>
-                ) : (
-                  <p key={tab.id} className="flex items-center gap-3 px-4 py-2.5 text-white/50 sm:px-6"><tab.icon className="h-5 w-5 shrink-0" />{tab.label}<span className="ml-auto text-sm">Coming soon</span></p>
                 ))}
               </div>
             ))}
           </div>
         </nav>
-        <main key={current.id} className="min-w-0 px-4 py-6 sm:px-6 md:p-8">{current.render?.({ outreach, me })}</main>
+        <main key={current.id} className="min-w-0 px-4 py-6 sm:px-6 md:p-8">{current.render({ outreach, me })}</main>
       </div>
       {isLeaving && <UnsavedDialog onResume={() => setIsLeaving(false)} onCancel={() => { setIsLeaving(false); void signOutAdmin(); }} />}
     </UnsavedContext.Provider>

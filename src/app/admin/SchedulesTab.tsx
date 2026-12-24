@@ -1,12 +1,17 @@
 import { useState } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { CalendarDays, ChevronDown, List, Search } from "lucide-react";
 import { removeSchedule, setScheduleStatus } from "../../lib/adminApi";
 import { formatTime } from "../../lib/calendar";
+import { colorBar } from "../../lib/content";
 import { hoursLabel, planByDay, STATUSES, trainingMinutes, type Status, type Submission } from "../../lib/schedule";
+import { useCatalog } from "../../lib/useContent";
 import { shortDate, type Outreach } from "./outreach";
 import { ConfirmButton, Empty, inputStyle, PageTitle, Problem } from "./ui";
+import { WeekView } from "./WeekView";
 
 const STATUS_DOT: Record<Status, string> = { new: "bg-red-500", contacted: "bg-amber-400", booked: "bg-emerald-400", closed: "bg-white/40" };
+
+const viewButton = (active: boolean) => `inline-flex h-10 items-center gap-2 border border-white/20 px-3.5 transition-colors ${active ? "bg-white text-black" : "text-white/75 hover:text-white"}`;
 
 export function SchedulesTab({ outreach }: { outreach: Outreach }) {
   const { data, failed, reload, update } = outreach;
@@ -14,6 +19,10 @@ export function SchedulesTab({ outreach }: { outreach: Outreach }) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The calendar needs room, so phones start on the list.
+  const [isCalendar, setIsCalendar] = useState(() => window.matchMedia("(min-width: 768px)").matches);
+  const { data: catalog } = useCatalog();
+  const colorOf = (category: string) => colorBar(catalog?.categories.find((item) => item.name === category)?.color);
   const all = data?.schedules ?? [];
   const search = query.trim().toLowerCase();
   const visible = all.filter((item) => (status === "all" || item.status === status) && `${item.firstName} ${item.lastName} ${item.studio} ${item.email}`.toLowerCase().includes(search));
@@ -87,7 +96,15 @@ export function SchedulesTab({ outreach }: { outreach: Outreach }) {
                       {item.phone && <a href={`tel:${item.phone.replace(/[^\d+]/g, "")}`} className="text-red-400 underline underline-offset-4">{item.phone}</a>}
                     </div>
                     {item.message && <p className="mt-4 max-w-3xl whitespace-pre-wrap break-words border-l-2 border-white/30 pl-4 leading-7 text-white/85">{item.message}</p>}
-                    <div className="mt-6 grid gap-6 md:grid-cols-2 2xl:grid-cols-3">
+                    <div className="mb-3 mt-6 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-white/70">Submitted {item.createdAt.toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })}</p>
+                      <div role="group" aria-label="Schedule view" className="flex">
+                        <button type="button" aria-pressed={isCalendar} onClick={() => setIsCalendar(true)} className={viewButton(isCalendar)}><CalendarDays className="h-4 w-4" />As submitted</button>
+                        <button type="button" aria-pressed={!isCalendar} onClick={() => setIsCalendar(false)} className={`${viewButton(!isCalendar)} -ml-px`}><List className="h-4 w-4" />List</button>
+                      </div>
+                    </div>
+                    {isCalendar && <WeekView items={item.items} colorOf={colorOf} />}
+                    {!isCalendar && <div className="grid gap-6 md:grid-cols-2 2xl:grid-cols-3">
                       {planByDay(item.items).map(({ day, items }) => (
                         <section key={day}>
                           <h3 className="border-b border-white/15 pb-1.5 font-medium">{day}</h3>
@@ -101,7 +118,7 @@ export function SchedulesTab({ outreach }: { outreach: Outreach }) {
                           </ul>
                         </section>
                       ))}
-                    </div>
+                    </div>}
                     <div className="mt-6 border-t border-white/15 pt-3 text-right"><ConfirmButton label="Remove" confirmLabel="Remove for good" ariaLabel={`Remove schedule from ${name}`} onConfirm={() => handleRemove(item)} /></div>
                   </div>
                 )}

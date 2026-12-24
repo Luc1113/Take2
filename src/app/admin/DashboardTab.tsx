@@ -19,6 +19,10 @@ export function DashboardTab({ outreach, name }: { outreach: Outreach; name: str
   return (
     <>
       <PageTitle title="Dashboard" note={`Hi ${name.split(" ")[0]}. Here's what's happening.`} />
+      {(general?.offline || general?.pauseSchedules) && <div className="mt-6"><Problem>
+        {general.offline ? "The site is offline. Visitors see a Back Soon page." : "New schedules are paused, so visitors can't send one."}{" "}
+        <Link to="#general" className="underline underline-offset-4">Change it</Link>
+      </Problem></div>}
       {failed && <div className="mt-6"><Problem onRetry={reload}>The latest numbers didn&apos;t load.</Problem></div>}
       {!data && !failed && <p role="status" className="mt-8 text-white/70">Loading...</p>}
       {data && <>

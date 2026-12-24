@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { byOrder, listCategories, type Catalog, type Category, type Course, type General, type StaffMember } from "./content";
 import { copyOr, type CopyKey, type CopyText } from "./copy";
 import { fetchCollection, fetchDocument } from "./firestoreRest";
+import { readEvents, type MediaEvent } from "./media";
+import { hasPhoto, MEDIA_EVENTS } from "./mediaEvents";
 import { previewDraft } from "./preview";
 
 type Remote<T> = { data: T | null; failed: boolean; retry: () => void };
@@ -65,18 +67,29 @@ export async function readCatalog(): Promise<Catalog> {
 export const readGeneral = () => fetchDocument<General>("site/general");
 export const readCopy = async () => (await fetchDocument<CopyText>("site/copy")) ?? {};
 
+/** Until someone saves changes in the admin, this is the arrangement that ships with the site. */
+export async function readMedia(): Promise<MediaEvent[]> {
+  const saved = await fetchDocument<{ events: unknown }>("site/media");
+  return saved ? readEvents(saved.events, hasPhoto) : MEDIA_EVENTS;
+}
+
 export const useStaff = () => useRemote("staff", previewDraft()?.staff, readStaff);
 export const useCatalog = () => useRemote("catalog", previewDraft()?.catalog, readCatalog);
 export const useGeneral = () => useRemote<General | null>("general", previewDraft()?.general, readGeneral, true);
+
+export function useMedia(): MediaEvent[] | null {
+  const { data, failed } = useRemote("media", previewDraft()?.media, readMedia, true);
+  return failed ? MEDIA_EVENTS : data;
+}
 
 export function useCopy() {
   const { data } = useRemote("copy", previewDraft()?.copy, readCopy, true);
   return (key: CopyKey) => copyOr(data, key);
 }
 
-const CONTACT = { email: "connect@take2company.com", phones: "(631)-702-5234 | (516)-273-2685", instagram: "@take2company" };
+const CONTACT = { email: "connect@take2company.com", phones: "(631)-702-5234 | (516)-273-2685", instagram: "@take2company", youtube: "", tiktok: "" };
 /** Contact details, with the originals as a stand-in until the database answers. */
 export function useContact() {
   const { data } = useGeneral();
-  return data ? { email: data.email || CONTACT.email, phones: data.phones, instagram: data.instagram } : CONTACT;
+  return data ? { email: data.email || CONTACT.email, phones: data.phones, instagram: data.instagram, youtube: data.youtube, tiktok: data.tiktok } : CONTACT;
 }

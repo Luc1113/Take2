@@ -19,10 +19,10 @@ import {
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../components/ui/hover-card";
 import { SubmitSchedule } from "../components/SubmitSchedule";
-import { blockBox, DAY_END, DAY_START, formatTime, GRID_HEIGHT, TIME_STEP } from "../../lib/calendar";
+import { blockBox, DAY_END, DAY_START, formatHour, formatTime, GRID_HEIGHT, HOUR_MARKS, markTop, TIME_STEP } from "../../lib/calendar";
 import { colorBar, grouped, type Course, type Level } from "../../lib/content";
 import { DAYS, type Day, type PlanItem } from "../../lib/schedule";
-import { useCatalog, useCopy } from "../../lib/useContent";
+import { useCatalog, useContact, useCopy, useGeneral } from "../../lib/useContent";
 
 const DESKTOP_TIP_KEY = "take-2-class-builder-desktop-tip-dismissed";
 let desktopTipShownThisSession = false;
@@ -60,22 +60,13 @@ const LEVEL_DESCRIPTIONS: Record<Level, string> = {
   Open: "All levels welcome — the class adapts to whoever is in the room that day.",
 };
 
-const HOUR_MARKS = Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => DAY_START + i * 60);
-
-function formatHourLabel(minutes: number) {
-  const hour24 = Math.floor(minutes / 60);
-  const period = hour24 >= 12 ? "PM" : "AM";
-  const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${hour} ${period}`;
-}
-
-
-
 const NO_COURSES: Course[] = [];
 
 
 export function IntensivePackages() {
   const copy = useCopy();
+  const contact = useContact();
+  const isPaused = useGeneral().data?.pauseSchedules === true;
   const { data: catalog, failed: coursesFailed, retry: retryCourses } = useCatalog();
   const courses = catalog?.courses;
   const curriculum = courses ?? NO_COURSES;
@@ -487,6 +478,7 @@ export function IntensivePackages() {
     })),
   ];
   const sendForConsultation = () => setShowSubmit(true);
+  const pausedNote = <>We&apos;re not taking new schedules right now. You can still build one and export it, or email <a href={`mailto:${contact.email}`} className="text-white underline underline-offset-4">{contact.email}</a>.</>;
 
   const exportPlan = async () => {
     const text = buildPlanText();
@@ -659,7 +651,7 @@ export function IntensivePackages() {
             <div className="mt-6 grid gap-2.5">
               <button type="button" onClick={() => setMobileView("explore")} className="h-12 border border-white/20 text-xs font-semibold uppercase tracking-wider text-white transition active:scale-[0.99]"><Plus className="mr-2 inline h-4 w-4" />Add class</button>
               <button type="button" onClick={() => { setSelectedDay(mobileDay); setMobileSheet("break"); }} className="h-12 border border-amber-500/40 text-xs font-semibold uppercase tracking-wider text-amber-300 transition active:scale-[0.99]"><Coffee className="mr-2 inline h-4 w-4" />Add break</button>
-              <button type="button" disabled={!schedule.length} onClick={sendForConsultation} className="h-12 bg-red-600 text-xs font-bold uppercase tracking-wider text-white disabled:bg-white/10 disabled:text-white/25">Send for consultation <Send className="ml-2 inline h-4 w-4" /></button>
+              {isPaused ? <p className="border border-white/15 px-4 py-3 text-sm leading-6 text-white/75">{pausedNote}</p> : <button type="button" disabled={!schedule.length} onClick={sendForConsultation} className="h-12 bg-red-600 text-xs font-bold uppercase tracking-wider text-white disabled:bg-white/10 disabled:text-white/25">Send for consultation <Send className="ml-2 inline h-4 w-4" /></button>}
               <button type="button" disabled={!schedule.length} onClick={exportPlan} className="h-12 border border-white/15 text-xs font-semibold uppercase tracking-wider text-white/80 disabled:text-white/20"><Share2 className="mr-2 inline h-4 w-4" />Export schedule</button>
             </div>
           </div>
@@ -1017,12 +1009,12 @@ export function IntensivePackages() {
                       {HOUR_MARKS.map((mark) => (
                         <div
                           key={mark}
-                          style={{ top: ((mark - DAY_START) / (DAY_END - DAY_START)) * GRID_HEIGHT }}
+                          style={{ top: markTop(mark) }}
                           className={`absolute right-1.5 text-[9px] uppercase tracking-wider text-white/30 ${
                             mark === DAY_START ? "translate-y-0.5" : mark === DAY_END ? "-translate-y-full" : "-translate-y-1/2"
                           }`}
                         >
-                          {formatHourLabel(mark)}
+                          {formatHour(mark)}
                         </div>
                       ))}
                     </div>
@@ -1055,7 +1047,7 @@ export function IntensivePackages() {
                           {HOUR_MARKS.map((mark) => (
                             <div
                               key={mark}
-                              style={{ top: ((mark - DAY_START) / (DAY_END - DAY_START)) * GRID_HEIGHT }}
+                              style={{ top: markTop(mark) }}
                               className="pointer-events-none absolute inset-x-0 border-t border-white/[0.05]"
                             />
                           ))}
@@ -1246,15 +1238,15 @@ export function IntensivePackages() {
                     <p className="mt-1 font-['Oswald'] text-lg text-red-500">{Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m</p>
                   </div>
                 </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <button
+                <div className={`grid gap-2.5 ${isPaused ? "" : "sm:grid-cols-2"}`}>
+                  {!isPaused && <button
                     onClick={sendForConsultation}
                     disabled={!schedule.length}
                     className="flex h-12 w-full items-center justify-center gap-2.5 bg-red-600 px-4 font-['Oswald'] text-sm uppercase tracking-[0.14em] text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-white/[0.07] disabled:text-white/25"
                   >
                     Send for consultation
                     <Send className="h-4 w-4" />
-                  </button>
+                  </button>}
                   <button
                     onClick={exportPlan}
                     disabled={!schedule.length}
@@ -1264,9 +1256,9 @@ export function IntensivePackages() {
                     Export schedule
                   </button>
                 </div>
-                <p className="mt-3 text-center text-xs leading-5 text-white/35">
+                {isPaused ? <p className="mt-3 text-center text-sm leading-6 text-white/75">{pausedNote}</p> : <p className="mt-3 text-center text-xs leading-5 text-white/35">
                   "Send for consultation" goes straight to our Take 2 team. "Export schedule" lets you share your plan with a studio director or anyone else.
-                </p>
+                </p>}
                 <p className="mt-4 border-t border-white/10 pt-3 text-center text-[11px] italic leading-5 text-white/30">
                   {copy("coursesNote")}
                 </p>

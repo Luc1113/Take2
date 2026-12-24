@@ -1,34 +1,31 @@
-export type Photo = { kind: "photo"; alt: string; thumb: string; full: string; wide: boolean };
-export type Film = { kind: "video"; title: string; thumb: string; src: string; duration: string };
-export type MediaEvent = { id: string; name: string; date: string; films: Film[]; photos: Photo[] };
+import type { MediaEvent, Photo, Video } from "./media";
 
 const files = import.meta.glob("../assets/media/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+export const photoUrl = (file: string, size: "thumb" | "full") => files[`../assets/media/${file}-${size}.webp`];
+export const hasPhoto = (file: string) => Boolean(photoUrl(file, "thumb") && photoUrl(file, "full"));
 
-const photosFrom = (prefix: string) => (number: number, alt: string, wide = false): Photo => ({
-  kind: "photo", alt, wide,
-  thumb: files[`../assets/media/${prefix}-${number}-thumb.webp`],
-  full: files[`../assets/media/${prefix}-${number}-full.webp`],
-});
-const film = (slug: string, title: string, duration: string): Film => ({
-  kind: "video", title, duration, thumb: `/media/${slug}.webp`, src: `/media/${slug}.mp4`,
-});
+const photosFrom = (prefix: string) => (number: number, alt: string, wide = false): Photo => ({ file: `${prefix}-${number}`, alt, wide });
+const site = (slug: string, title: string, duration: string): Video => ({ source: "site", ref: slug, title, duration, still: slug });
+const youtube = (still: string, ref: string, title: string, duration: string): Video => ({ source: "youtube", ref, title, duration, still });
 
 const august = photosFrom("sns-2026");
 const october = photosFrom("workshop-2026-10-25");
 const platinum = photosFrom("platinum-2026-11-15");
 
-// To add a video: put <slug>.mp4 and a <slug>.webp still in public/media, then add a film() line to its event.
+// The photos and videos that ship with the site, and how they are arranged until someone saves changes in the admin.
+// The admin can only offer what is listed here plus YouTube links, so new files need a line below:
+// photos go in src/assets/media as <name>-thumb.webp and <name>-full.webp, hosted videos in public/media as <name>.mp4 and <name>.webp.
 export const MEDIA_EVENTS: MediaEvent[] = [
   {
     id: "workshop-8-30",
     name: "Workshop",
-    date: "8/30/26",
-    films: [
-      film("aydin-trevor-choreography", "Hand of God by Jon Bellion", "0:44"),
-      film("sophie-choreography", "Fabulous by Meek", "1:00"),
-      film("workshop-recap", "Workshop 8/30/26", "0:59"),
-      film("aydin-trevor-class", "Aydin Rin’s & Trevor Mazzei’s Hand of God Class Montage", "1:05"),
-      film("sophie-class", "Sophie Savelli’s Fabulous Class Montage", "1:13"),
+    date: "2026-08-30",
+    videos: [
+      site("aydin-trevor-choreography", "Hand of God by Jon Bellion", "0:44"),
+      site("sophie-choreography", "Fabulous by Meek", "1:00"),
+      site("workshop-recap", "Workshop 8/30/26", "0:59"),
+      site("aydin-trevor-class", "Aydin Rin’s & Trevor Mazzei’s Hand of God Class Montage", "1:05"),
+      site("sophie-class", "Sophie Savelli’s Fabulous Class Montage", "1:13"),
     ],
     photos: [
       august(34, "The workshop in motion", true),
@@ -51,8 +48,12 @@ export const MEDIA_EVENTS: MediaEvent[] = [
   {
     id: "workshop-10-25",
     name: "Workshop",
-    date: "10/25/26",
-    films: [],
+    date: "2026-10-25",
+    videos: [
+      youtube("what-goes-around", "YR0hcDxluVU", "What Goes Around Comes Around", "1:04"),
+      youtube("please-be-mine", "0bB9DeiBSII", "Please Be Mine by Molly Burch", "1:04"),
+      youtube("issues", "oXM93YTALwY", "Issues by Julia Michaels", "0:56"),
+    ],
     photos: [
       october(126, "Class reaching up together in the studio mirror", true),
       october(22, "Dancer reaching overhead in front of the Take 2 backdrop"),
@@ -73,8 +74,13 @@ export const MEDIA_EVENTS: MediaEvent[] = [
   {
     id: "platinum-11-15",
     name: "Platinum Dance Studio",
-    date: "11/15/26",
-    films: [],
+    date: "2026-11-15",
+    videos: [
+      youtube("platinum-recap", "yPeNV7rPyJo", "Platinum Dance Studio", "2:02"),
+      youtube("platinum-camera-work", "Kz3KBihcAec", "Commercial Camera Work at Platinum", "1:03"),
+      youtube("great-divide", "-lAN9ADhXCY", "The Great Divide by Noah Kahan", "1:00"),
+      youtube("ornament", "0ga6AqvwWSk", "Ornament by Kiah Victoria", "0:41"),
+    ],
     photos: [
       platinum(225, "Teachers watching the class run choreography", true),
       platinum(87, "Dancers with hands raised in formation"),
@@ -95,3 +101,6 @@ export const MEDIA_EVENTS: MediaEvent[] = [
     ],
   },
 ];
+
+export const PHOTO_LIBRARY = MEDIA_EVENTS.flatMap((event) => event.photos);
+export const VIDEO_LIBRARY = MEDIA_EVENTS.flatMap((event) => event.videos);

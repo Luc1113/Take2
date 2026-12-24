@@ -14,6 +14,11 @@ export function blockBox(start: number, duration: number) {
   };
 }
 
+/** Every hour on the grid, for the gutter labels and the lines. */
+export const HOUR_MARKS = Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, index) => DAY_START + index * 60);
+export const markTop = (mark: number) => ((mark - DAY_START) / (DAY_END - DAY_START)) * GRID_HEIGHT;
+export const formatHour = (minutes: number) => formatTime(minutes).replace(":00", "");
+
 export function formatTime(minutes: number) {
   const hour24 = Math.floor(minutes / 60);
   const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;

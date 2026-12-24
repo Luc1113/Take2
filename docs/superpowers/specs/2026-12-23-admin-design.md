@@ -10,9 +10,10 @@ say, and see who has been in touch.
 ## Structure
 
 - **Dashboard:** new schedules, mailing list size, recent visits, next event, latest activity.
-- **Content:** Staff, Photos (coming soon), Copy, Courses.
+- **Content:** Staff, Photos & Videos (uploads coming soon), Copy, Courses.
 - **Outreach:** Metrics, Mailing List, Submitted Schedules.
-- **Settings:** General (next event and contact details), Users (owners only).
+- **Settings:** General (next event, announcement bar, form switches, contact details, and a danger zone for owners), Users
+  (owners only).
 
 ## Decisions
 
@@ -27,10 +28,18 @@ say, and see who has been in touch.
 - Metrics are daily totals the site adds up itself. Nothing about a visitor is stored, and the team's own browsers are
   not counted.
 - Headshots are shrunk in the browser and kept in the database, which avoids needing file storage.
+- Photos & Videos saves the arrangement of the Media page to `site/media`: events, their order, YouTube videos, and which of
+  the photos already on the site go where. Until it is first saved, the page uses `src/lib/mediaEvents.ts`. Photos taken out
+  of every event can be added back. Events with nothing in them are hidden from visitors.
+- Submitted schedules open on the same week calendar they were built on, with a list as the other view. Phones start on the
+  list.
+- Danger zone actions happen straight away. Taking the site offline is saved apart from the other settings, so an open
+  settings page can't undo it, and `firestore.rules` only lets owners change it. Deleting asks for a typed word.
 
 ## Waiting on Luca
 
-- **Photos and videos in the admin** need file storage, which needs a billing account on the Firebase project.
+- **Uploading photos and videos**, including a new homepage montage, needs file storage, which needs a billing account on the
+  Firebase project. Luca decided on 2026-12-24 to leave uploads as "coming soon" for now.
 - **Email alerts for new schedules** need something that can send email. Until then, new ones show on the Dashboard and
   as a count in the sidebar.
 

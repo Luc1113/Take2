@@ -2,6 +2,7 @@ import { connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, s
 import {
   collection, deleteDoc, doc, documentId, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch,
 } from "firebase/firestore/lite";
+import type { General } from "./content";
 import { app, db } from "./firebase";
 import { EMULATOR } from "./firestoreRest";
 import { ADMIN_BROWSER } from "./metrics";
@@ -90,7 +91,9 @@ export async function publishRecords<T extends { id: string }>(
   if (settings) batch.set(doc(db, "site", kind), settings);
   await batch.commit();
 }
-export const publishSite = (id: "general" | "copy", data: Record<string, unknown>) => setDoc(doc(db, "site", id), data);
+export const publishSite = (id: "copy" | "media", data: Record<string, unknown>) => setDoc(doc(db, "site", id), data);
+/** Leaves `offline` alone, so saving settings can't bring the site back or take it down. */
+export const publishGeneral = ({ offline: _, ...data }: General) => setDoc(doc(db, "site", "general"), data, { merge: true });
 
 // --- Outreach
 
@@ -142,3 +145,36 @@ export async function saveAdmin({ email, ...input }: AdminInput, before: AdminUs
   return batch.commit();
 }
 export const removeAdmin = (email: string) => deleteDoc(doc(db, "admins", email));
+
+// --- Danger zone. The database only lets owners do these, apart from the first two deletes, which editors can do one at a time.
+
+export const setOffline = (offline: boolean) => setDoc(doc(db, "site", "general"), { offline }, { merge: true });
+
+/** Deletes everything in a collection, and returns how many there were. */
+export async function deleteAll(kind: "schedules" | "signups" | "metrics"): Promise<number> {
+  const { docs } = await getDocs(collection(db, kind));
+  for (let start = 0; start < docs.length; start += 400) {
+    const batch = writeBatch(db);
+    for (const item of docs.slice(start, start + 400)) batch.delete(item.ref);
+    await batch.commit();
+  }
+  return docs.length;
+}
+
+/** Stops every editor from signing in. Returns how many were switched off. */
+export async function switchOffEditors(): Promise<number> {
+  const editors = (await listAdmins()).filter((user) => user.role === "editor" && user.active);
+  const batch = writeBatch(db);
+  for (const { email } of editors) batch.update(doc(db, "admins", email), { active: false });
+  await batch.commit();
+  return editors.length;
+}
+
+/** Everything in the database, as plain data. */
+export async function readEverything(): Promise<Record<string, Record<string, unknown>>> {
+  const names = ["site", "staff", "courses", "schedules", "signups", "metrics", "admins"];
+  const plain = (value: unknown) => (value instanceof Timestamp ? value.toDate().toISOString() : value);
+  const all = await Promise.all(names.map((name) => getDocs(collection(db, name))));
+  return Object.fromEntries(names.map((name, index) => [name, Object.fromEntries(all[index].docs.map((item) =>
+    [item.id, Object.fromEntries(Object.entries(item.data()).map(([key, value]) => [key, plain(value)]))]))]));
+}

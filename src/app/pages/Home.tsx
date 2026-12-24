@@ -198,6 +198,10 @@ export function Home() {
               >
                 {contact.instagram}
               </a>}
+              {(contact.youtube || contact.tiktok) && <p className="flex gap-5">
+                {contact.youtube && <a href={`https://www.youtube.com/${contact.youtube}`} target="_blank" rel="noreferrer" className="transition-colors duration-300 hover:text-red-500">YouTube</a>}
+                {contact.tiktok && <a href={`https://www.tiktok.com/${contact.tiktok}`} target="_blank" rel="noreferrer" className="transition-colors duration-300 hover:text-red-500">TikTok</a>}
+              </p>}
             </div>
           </motion.div>
         </div>

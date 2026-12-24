@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  arrangeCourses, cleanCategory, cleanCourse, cleanGeneral, cleanInstagram, cleanStaff, diffRecords, eventLabels, freeColor, grouped, isEventUpcoming, listCategories, recentDays,
+  arrangeCourses, BLANK_GENERAL, cleanCategory, cleanCourse, cleanGeneral, cleanInstagram, cleanStaff, diffRecords, eventLabels, freeColor, grouped, isEventUpcoming, isNoticeOn, listCategories, recentDays,
   moveWithinGroup, newYorkDay, newYorkTime, richParagraphs, type General,
 } from "./content.ts";
 
 const general: General = {
-  email: "connect@take2company.com", phones: "", instagram: "@take2company", showEvent: true, eventName: "The Performers’ Lab",
+  ...BLANK_GENERAL, email: "connect@take2company.com", phones: "", instagram: "@take2company", showEvent: true, eventName: "The Performers’ Lab",
   eventStreet: "385 Sunrise Hwy", eventCity: "West Babylon, NY 11704", eventDate: "2026-12-27", eventStart: "13:45", eventEnd: "19:30",
 };
 
@@ -111,4 +111,25 @@ test("category names are tidied and can't repeat", () => {
   assert.ok(cleanCategory("jazz", ["Jazz"]).error);
   assert.ok(cleanCategory(" ", []).error);
   assert.ok(cleanCategory("x".repeat(61), []).error);
+});
+
+test("announcements stop after their last day in New York", () => {
+  const notice = { ...BLANK_GENERAL, showNotice: true, noticeText: "Spots open", noticeUntil: "2026-12-27" };
+  assert.equal(isNoticeOn(notice, new Date("2026-12-28T04:59:00Z")), true); // 11:59 PM on the 27th
+  assert.equal(isNoticeOn(notice, new Date("2026-12-28T05:01:00Z")), false);
+  assert.equal(isNoticeOn({ ...notice, noticeUntil: "" }, new Date("2030-01-01T00:00:00Z")), true);
+  assert.equal(isNoticeOn({ ...notice, showNotice: false }, new Date()), false);
+});
+
+test("announcement links and social handles are checked", () => {
+  const check = (over: Partial<General>) => cleanGeneral({ ...BLANK_GENERAL, email: "a@b.co", showNotice: true, noticeText: "Hi", ...over });
+  assert.deepEqual(check({ noticeLink: "/media/" }).errors, {});
+  assert.equal(check({ noticeLink: "example.com/x" }).value.noticeLink, "https://example.com/x");
+  for (const noticeLink of ["javascript:alert(1)", "//evil.com", "not a link", "https://"]) assert.ok(check({ noticeLink }).errors.noticeLink, noticeLink);
+  assert.ok(check({ noticeText: " " }).errors.noticeText);
+  assert.ok(check({ noticeText: "x".repeat(161) }).errors.noticeText);
+  assert.equal(check({ showNotice: false, noticeText: "" }).errors.noticeText, undefined);
+  assert.equal(check({ youtube: "https://www.youtube.com/@Take2Company/videos" }).value.youtube, "@Take2Company");
+  assert.equal(check({ tiktok: "tiktok.com/@take2company?lang=en" }).value.tiktok, "@take2company");
+  assert.ok(check({ youtube: "Take 2 Company" }).errors.youtube);
 });

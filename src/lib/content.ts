@@ -14,6 +14,15 @@ export type General = {
   email: string;
   phones: string;
   instagram: string;
+  youtube: string;
+  tiktok: string;
+  showNotice: boolean;
+  noticeText: string;
+  noticeLink: string; // A page like /media/, a full web address, or empty
+  noticeUntil: string; // The last day it shows, or empty
+  pauseSchedules: boolean;
+  pauseSignups: boolean;
+  offline?: boolean; // Only owners can change this, so it is saved apart from the rest.
   showEvent: boolean;
   eventName: string;
   eventStreet: string;
@@ -21,6 +30,10 @@ export type General = {
   eventDate: string; // 2026-12-27
   eventStart: string; // 13:45, New York time
   eventEnd: string;
+};
+export const BLANK_GENERAL: General = {
+  email: "", phones: "", instagram: "", youtube: "", tiktok: "", showNotice: false, noticeText: "", noticeLink: "", noticeUntil: "",
+  pauseSchedules: false, pauseSignups: false, showEvent: false, eventName: "", eventStreet: "", eventCity: "", eventDate: "", eventStart: "", eventEnd: "",
 };
 
 export type Errors<T> = Partial<Record<keyof T, string>>;
@@ -30,12 +43,21 @@ const squeeze = (text: string) => text.trim().replace(/\s+/g, " ");
 const tidyLong = (text: string) => text.trim().replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
 
 /** Accepts "@name", "name" or a profile link, and returns "@name". */
-export function cleanInstagram(raw: string) {
-  const handle = raw.trim().replace(/^https?:\/\//i, "").replace(/^(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@+/, "");
+export function cleanHandle(raw: string) {
+  const handle = raw.trim().replace(/^https?:\/\//i, "").replace(/^(www\.|m\.)?(instagram|youtube|tiktok)\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@+/, "");
   return handle ? `@${handle}` : "";
 }
+export const cleanInstagram = cleanHandle;
 const isInstagram = (handle: string) => !handle || /^@[A-Za-z0-9._]{1,30}$/.test(handle);
 export const instagramUrl = (handle: string) => `https://instagram.com/${handle.replace(/^@/, "")}`;
+const isHandle = (handle: string) => !handle || /^@[\w.-]{2,30}$/.test(handle);
+
+/** Accepts a page on this site or a web address, with or without the https. */
+export function cleanLink(raw: string) {
+  const link = raw.trim();
+  return !link || link.startsWith("/") || /^https?:\/\//i.test(link) ? link : `https://${link}`;
+}
+const isLink = (link: string) => !link || /^\/(?!\/)\S*$/.test(link) || (/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(link) && !/\s/.test(link));
 
 export function cleanStaff(input: StaffInput): Cleaned<StaffInput> {
   const value = {
@@ -72,11 +94,19 @@ export function cleanCourse(input: CourseInput): Cleaned<CourseInput> {
 export function cleanGeneral(input: General): Cleaned<General> {
   const value = {
     ...input, email: input.email.trim().toLowerCase(), phones: squeeze(input.phones), instagram: cleanInstagram(input.instagram),
+    youtube: cleanHandle(input.youtube), tiktok: cleanHandle(input.tiktok), noticeText: squeeze(input.noticeText), noticeLink: cleanLink(input.noticeLink),
     eventName: squeeze(input.eventName), eventStreet: squeeze(input.eventStreet), eventCity: squeeze(input.eventCity),
   };
   const errors: Errors<General> = {};
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.email)) errors.email = "Enter a full email address.";
   if (!isInstagram(value.instagram)) errors.instagram = "Enter an Instagram handle, like @take2company.";
+  if (!isHandle(value.youtube)) errors.youtube = "Enter a YouTube handle, like @Take2Company.";
+  if (!isHandle(value.tiktok)) errors.tiktok = "Enter a TikTok handle, like @take2company.";
+  if (value.showNotice) {
+    if (!value.noticeText) errors.noticeText = "Enter what the announcement should say.";
+    else if (value.noticeText.length > 160) errors.noticeText = "Keep it under 160 characters.";
+    if (!isLink(value.noticeLink)) errors.noticeLink = "Enter a full web address, like https://example.com.";
+  }
   if (value.showEvent) {
     if (!value.eventName) errors.eventName = "Enter the event or venue name.";
     if (!value.eventStreet) errors.eventStreet = "Enter the street address.";
@@ -103,6 +133,9 @@ export const newYorkDay = (at: Date) => at.toLocaleDateString("sv-SE", { timeZon
 
 export const isEventUpcoming = (general: General, now: Date) =>
   general.showEvent && Boolean(general.eventDate && general.eventEnd) && now < newYorkTime(general.eventDate, general.eventEnd);
+
+export const isNoticeOn = (general: General, now: Date) =>
+  Boolean(general.showNotice && general.noticeText) && (!general.noticeUntil || newYorkDay(now) <= general.noticeUntil);
 
 const clock = (time: string) => {
   const [hour, minute] = time.split(":").map(Number);
