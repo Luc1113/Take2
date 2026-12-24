@@ -6,6 +6,7 @@ import { instagramUrl } from "../../lib/content";
 import { useContact, useCopy } from "../../lib/useContent";
 import homeMontage from "../../assets/home-montage.mp4";
 import homeMontagePoster from "../../assets/home-montage-poster.webp";
+import lucaLogo from "../../assets/luca-logo.webp";
 
 export function Home() {
   const copy = useCopy();
@@ -198,30 +199,40 @@ export function Home() {
               >
                 {contact.instagram}
               </a>}
-              {(contact.youtube || contact.tiktok) && <p className="flex gap-5">
-                {contact.youtube && <a href={`https://www.youtube.com/${contact.youtube}`} target="_blank" rel="noreferrer" className="transition-colors duration-300 hover:text-red-500">YouTube</a>}
-                {contact.tiktok && <a href={`https://www.tiktok.com/${contact.tiktok}`} target="_blank" rel="noreferrer" className="transition-colors duration-300 hover:text-red-500">TikTok</a>}
+              {(contact.youtube || contact.tiktok) && <p className="-mx-2 mt-1 flex gap-1">
+                {contact.youtube && <SocialLogo href={`https://www.youtube.com/${contact.youtube}`} name="YouTube" path={YOUTUBE} />}
+                {contact.tiktok && <SocialLogo href={`https://www.tiktok.com/${contact.tiktok}`} name="TikTok" path={TIKTOK} />}
               </p>}
             </div>
           </motion.div>
         </div>
       </section>
 
-      <footer className="border-t border-white/10 bg-black px-5 py-5 text-center">
-        <p className="text-[11px] text-white/30">
-          © 2026 TAKE 2. ALL RIGHTS RESERVED.
-        </p>
-        <p className="mt-1 text-[11px] text-white/20">
-          Designed with ♥ by{" "}
-          <a
-            href="https://www.lucawebdesigns.com"
-            className="transition-colors duration-300 hover:text-red-500"
-          >
-            Luca
-          </a>
-          .
-        </p>
+      <footer className="border-t border-white/10 bg-black px-5 py-6 sm:px-6">
+        <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-between gap-3 text-[13px] text-white/45 sm:flex-row">
+          <p>© 2026 Take 2. All rights reserved.</p>
+          <p className="flex items-center gap-2">
+            Designed with ♥ by
+            <a
+              href="https://www.lucawebdesigns.com"
+              className="opacity-50 transition-opacity duration-300 hover:opacity-100"
+            >
+              <img src={lucaLogo} alt="Luca Web Designs" width={62} height={26} className="h-[26px] w-auto" />
+            </a>
+          </p>
+        </div>
       </footer>
     </div>
+  );
+}
+
+const YOUTUBE = "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z";
+const TIKTOK = "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z";
+
+function SocialLogo({ href, name, path }: { href: string; name: string; path: string }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" aria-label={`Take 2 on ${name}`} className="p-2 transition-colors duration-300 hover:text-red-500">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="h-6 w-6"><path d={path} /></svg>
+    </a>
   );
 }
