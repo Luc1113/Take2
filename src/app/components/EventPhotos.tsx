@@ -4,27 +4,27 @@ import { cleanCode, searchEvents, type ListedEvent } from "../../lib/dropbox";
 import { eventTitle, shortEventDate } from "../../lib/media";
 import { unlockDropbox, useContact, useCopy, useDropbox } from "../../lib/useContent";
 
-const SHOWN_AT_FIRST = 5;
+const SHOWN_AT_FIRST = 10;
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500";
 const action = `inline-flex h-11 w-full items-center justify-center gap-2.5 px-5 font-['Oswald'] text-sm uppercase tracking-[0.12em] transition-colors sm:w-44 ${focusRing}`;
 const redAction = `${action} bg-red-600 hover:bg-red-700 disabled:cursor-wait disabled:opacity-70`;
 const plainAction = `${action} border border-white/25 hover:border-white/60`;
 
-/** Lets parents find their event's photo folder on Dropbox. Shows nothing until there is one. */
+/** Lets parents find their event's photo folder on Dropbox. */
 export function EventPhotos() {
   const copy = useCopy();
   const { data, failed, retry } = useDropbox();
   const [query, setQuery] = useState("");
   const [isShowingAll, setIsShowingAll] = useState(false);
-  if (!failed && !data?.length) return null;
+  if (!failed && !data?.length) return <p role="status" className="text-lg text-white/65">{data ? "Event photos are on the way." : "Loading..."}</p>;
 
   const found = searchEvents(data ?? [], query);
   const visible = query.trim() || isShowingAll ? found : found.slice(0, SHOWN_AT_FIRST);
 
   return (
-    <section id="event-photos" aria-labelledby="event-photos-title" className="mx-auto max-w-7xl scroll-mt-28 px-5 pt-10 sm:scroll-mt-20 sm:px-6">
-      <h2 id="event-photos-title" className="font-['Bebas_Neue'] text-4xl tracking-wide md:text-5xl">Find Your Event</h2>
-      <p className="mt-2 max-w-2xl leading-7 text-white/75">{copy("dropboxIntro")}</p>
+    <>
+      <h2 className="sr-only">Find Your Event</h2>
+      <p className="max-w-2xl leading-7 text-white/75">{copy("dropboxIntro")}</p>
       {failed ? (
         <div role="alert" className="mt-5 flex flex-wrap items-center gap-4 border border-white/15 p-4">
           <p>The event photos didn&apos;t load.</p>
@@ -42,7 +42,7 @@ export function EventPhotos() {
         </ul>
         {visible.length < found.length && <button type="button" onClick={() => setIsShowingAll(true)} className={`mt-4 text-white/80 underline underline-offset-4 hover:text-white ${focusRing}`}>Show all {found.length} events</button>}
       </>}
-    </section>
+    </>
   );
 }
 

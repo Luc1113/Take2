@@ -18,7 +18,7 @@ export function DropboxTab() {
   };
 
   return (
-    <DraftPage title="Dropbox" note="Full photo folders from your events. Parents search for them at the top of the Media page." draft={draft} pages={[{ label: "Media", path: "/media/", showing: "#event-photos" }]} toPreview={(dropbox) => ({ dropbox })}>
+    <DraftPage title="Dropbox" note="Full photo folders from your events. Parents search for them under Find Your Event on the Media page." draft={draft} pages={[{ label: "Media", path: "/media/#find-your-event" }]} toPreview={(dropbox) => ({ dropbox })}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-medium">Events <span className="font-normal text-white/60">({events.length})</span></h2>
         <button type="button" onClick={() => setEditing("new")} className={primaryButton}><Plus className="h-4 w-4" />Add event</button>

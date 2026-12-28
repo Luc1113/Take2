@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import * as Tabs from "@radix-ui/react-tabs";
 import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
 import { EventPhotos } from "../components/EventPhotos";
@@ -10,10 +10,16 @@ import { useCopy, useMedia } from "../../lib/useContent";
 type Selection = { video: Video } | { photos: Photo[]; index: number };
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500";
+// The part after # in the address, so /media/#find-your-event opens that tab.
+const FIND = "find-your-event";
+const viewTab = `-mb-px border-b-2 border-transparent pb-2.5 font-['Bebas_Neue'] text-3xl leading-none tracking-wide text-white/65 transition-colors hover:text-white data-[state=active]:border-red-600 data-[state=active]:text-white md:text-4xl ${focusRing}`;
 const sectionTitle = "font-['Bebas_Neue'] text-4xl tracking-wide md:text-5xl";
 
 export function Media() {
   const copy = useCopy();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const view = hash === `#${FIND}` ? FIND : "featured";
   const saved = useMedia();
   const events = visibleEvents(saved ?? []);
   const [tab, setTab] = useState("");
@@ -23,53 +29,65 @@ export function Media() {
   return <div className="min-h-screen bg-black text-white">
     <header className="mx-auto max-w-7xl px-5 pt-12 sm:px-6 md:pt-16">
       <h1 className="font-['Bebas_Neue'] text-6xl leading-[0.9] tracking-wide sm:text-7xl md:text-8xl">Photos & <span className="text-red-600">Films</span></h1>
-      <div className="mt-6 h-0.5 w-24 bg-red-600" />
     </header>
 
-    <EventPhotos />
+    {/* Manual, because otherwise coming back to the window with the other tab focused would undo a link to this one. */}
+    <Tabs.Root activationMode="manual" value={view} onValueChange={(next) => navigate({ hash: next === FIND ? FIND : "" }, { replace: true })}>
+      <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-6 md:pt-10">
+        <Tabs.List aria-label="Media" className="flex gap-x-7 border-b border-white/15 sm:gap-x-10">
+          <Tabs.Trigger value="featured" className={viewTab}>Featured</Tabs.Trigger>
+          <Tabs.Trigger value={FIND} className={viewTab}>Find Your Event</Tabs.Trigger>
+        </Tabs.List>
+      </div>
 
-    {!events.length && <p role="status" className="mx-auto min-h-[50vh] max-w-7xl px-5 pt-10 text-lg text-white/65 sm:px-6">{saved ? "New photos and films are on the way." : "Loading..."}</p>}
-    {events.length > 0 && <Tabs.Root value={active} onValueChange={setTab} className="mx-auto max-w-7xl px-5 pb-20 pt-10 sm:px-6">
-      <Tabs.List aria-label="Events" className="flex flex-col gap-px border border-white/15 bg-white/15 sm:flex-row sm:flex-wrap">
-        {events.map((event) => (
-          <Tabs.Trigger key={event.id} value={event.id} className={`group flex items-baseline justify-between gap-3 bg-black px-4 py-3.5 text-left font-['Oswald'] uppercase tracking-wider text-white/75 transition-colors hover:bg-[#1a1a1a] hover:text-white data-[state=active]:bg-red-600 data-[state=active]:text-white sm:block sm:min-w-0 sm:flex-1 sm:basis-52 sm:px-5 sm:py-4 ${focusRing}`}>
-            <span className="block min-w-0 break-words text-base sm:text-lg">{event.name}</span>
-            <span className="block shrink-0 text-sm text-white/65 group-data-[state=active]:text-white">{shortEventDate(event.date)}</span>
-          </Tabs.Trigger>
-        ))}
-      </Tabs.List>
+      <Tabs.Content value="featured" className="outline-none">
+        {!events.length && <p role="status" className="mx-auto min-h-[50vh] max-w-7xl px-5 pt-10 text-lg text-white/65 sm:px-6">{saved ? "New photos and films are on the way." : "Loading..."}</p>}
+        {events.length > 0 && <Tabs.Root value={active} onValueChange={setTab} className="mx-auto max-w-7xl px-5 pb-20 pt-10 sm:px-6">
+          <Tabs.List aria-label="Events" className="flex flex-col gap-px border border-white/15 bg-white/15 sm:flex-row sm:flex-wrap">
+            {events.map((event) => (
+              <Tabs.Trigger key={event.id} value={event.id} className={`group flex items-baseline justify-between gap-3 bg-black px-4 py-3.5 text-left font-['Oswald'] uppercase tracking-wider text-white/75 transition-colors hover:bg-[#1a1a1a] hover:text-white data-[state=active]:bg-red-600 data-[state=active]:text-white sm:block sm:min-w-0 sm:flex-1 sm:basis-52 sm:px-5 sm:py-4 ${focusRing}`}>
+                <span className="block min-w-0 break-words text-base sm:text-lg">{event.name}</span>
+                <span className="block shrink-0 text-sm text-white/65 group-data-[state=active]:text-white">{shortEventDate(event.date)}</span>
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
 
-      {events.map((event) => (
-        <Tabs.Content key={event.id} value={event.id} className="pt-10 outline-none">
-          {event.videos.length > 0 && <section className="mb-14">
-            <h2 className={sectionTitle}>Videos</h2>
-            <div className="mt-5 grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-              {event.videos.map((video) => (
-                <button key={videoSrc(video)} type="button" onClick={() => setSelected({ video })} aria-label={`Play video: ${video.title}`} className={`group self-start text-left ${focusRing}`}>
-                  <span className="relative block aspect-video overflow-hidden bg-zinc-900">
-                    <img src={videoStill(video)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                    <span className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-red-600 shadow-lg transition-transform group-hover:scale-110"><Play className="ml-1 h-6 w-6 fill-white" /></span>
-                    {video.duration && <span className="absolute bottom-2 right-2 bg-black/80 px-2 py-0.5 text-sm">{video.duration}</span>}
-                  </span>
-                  <span className="mt-3 block font-['Oswald'] text-lg leading-snug">{video.title}</span>
-                </button>
-              ))}
-            </div>
-          </section>}
+          {events.map((event) => (
+            <Tabs.Content key={event.id} value={event.id} className="pt-10 outline-none">
+              {event.videos.length > 0 && <section className="mb-14">
+                <h2 className={sectionTitle}>Videos</h2>
+                <div className="mt-5 grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+                  {event.videos.map((video) => (
+                    <button key={videoSrc(video)} type="button" onClick={() => setSelected({ video })} aria-label={`Play video: ${video.title}`} className={`group self-start text-left ${focusRing}`}>
+                      <span className="relative block aspect-video overflow-hidden bg-zinc-900">
+                        <img src={videoStill(video)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                        <span className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-red-600 shadow-lg transition-transform group-hover:scale-110"><Play className="ml-1 h-6 w-6 fill-white" /></span>
+                        {video.duration && <span className="absolute bottom-2 right-2 bg-black/80 px-2 py-0.5 text-sm">{video.duration}</span>}
+                      </span>
+                      <span className="mt-3 block font-['Oswald'] text-lg leading-snug">{video.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>}
 
-          {event.photos.length > 0 && <section>
-            <h2 className={sectionTitle}>Photos</h2>
-            <div className="mt-5 grid grid-flow-dense grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-              {event.photos.map((photo, index) => (
-                <button key={photo.file} type="button" onClick={() => setSelected({ photos: event.photos, index })} aria-label={`View photo: ${photo.alt}`} className={`group relative h-full w-full overflow-hidden bg-zinc-900 ${photo.wide ? "col-span-2 aspect-[8/5]" : "aspect-[4/5]"} ${focusRing}`}>
-                  <img src={photoUrl(photo.file, "thumb")} alt={photo.alt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                </button>
-              ))}
-            </div>
-          </section>}
-        </Tabs.Content>
-      ))}
-    </Tabs.Root>}
+              {event.photos.length > 0 && <section>
+                <h2 className={sectionTitle}>Photos</h2>
+                <div className="mt-5 grid grid-flow-dense grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                  {event.photos.map((photo, index) => (
+                    <button key={photo.file} type="button" onClick={() => setSelected({ photos: event.photos, index })} aria-label={`View photo: ${photo.alt}`} className={`group relative h-full w-full overflow-hidden bg-zinc-900 ${photo.wide ? "col-span-2 aspect-[8/5]" : "aspect-[4/5]"} ${focusRing}`}>
+                      <img src={photoUrl(photo.file, "thumb")} alt={photo.alt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    </button>
+                  ))}
+                </div>
+              </section>}
+            </Tabs.Content>
+          ))}
+        </Tabs.Root>}
+      </Tabs.Content>
+
+      {/* Stays on the page while hidden, so switching tabs doesn't lock an event again. */}
+      <Tabs.Content value={FIND} forceMount className="mx-auto min-h-[50vh] max-w-7xl px-5 pb-20 pt-8 outline-none data-[state=inactive]:hidden sm:px-6"><EventPhotos /></Tabs.Content>
+    </Tabs.Root>
 
     <section className="border-t border-white/10 bg-zinc-950 px-5 py-16 text-center sm:px-6">
       <h2 className="font-['Bebas_Neue'] text-5xl tracking-wide md:text-6xl">Make Your <span className="text-red-600">Next Move.</span></h2>

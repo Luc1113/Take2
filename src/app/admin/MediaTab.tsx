@@ -81,7 +81,7 @@ export function MediaTab() {
         <h2 className="text-xl font-medium">Events</h2>
         <button type="button" onClick={() => setTask({ type: "event" })} className={primaryButton}><Plus className="h-4 w-4" />Add event</button>
       </div>
-      <p className="mb-4 text-white/70">Each one is a tab on the Media page, in this order.</p>
+      <p className="mb-4 text-white/70">Each one is a tab under Featured on the Media page, in this order.</p>
       {!events.length && <Empty>No events yet. Add one to start filling the Media page.</Empty>}
 
       <div className="space-y-8">
