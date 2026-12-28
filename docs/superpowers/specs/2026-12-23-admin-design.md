@@ -31,7 +31,7 @@ say, and see who has been in touch.
 - Photos & Videos saves the arrangement of the Media page to `site/media`: events, their order, YouTube videos, and which of
   the photos already on the site go where. Until it is first saved, the page uses `src/lib/mediaEvents.ts`. Photos taken out
   of every event can be added back. Events with nothing in them are hidden from visitors.
-- The Media page has two tabs: Featured, and Find Your Event (`/media/#find-your-event`), where parents search the Dropbox folders.
+- The Media page has two tabs: Featured, and Find Your Media (`/media/#find-your-media`), where parents search the Dropbox folders.
 - Dropbox lists full photo folders that parents search for. `dropbox` holds what everyone can see.
   An event with a code shows its name and date there, and its link is stored apart in `dropboxLinks`, named `<event id>_<code>`.
   Visitors can fetch one of those by its exact name but can't list them, so the link is only sent to someone with the code.

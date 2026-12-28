@@ -18,7 +18,7 @@ export function DropboxTab() {
   };
 
   return (
-    <DraftPage title="Dropbox" note="Full photo folders from your events. Parents search for them under Find Your Event on the Media page." draft={draft} pages={[{ label: "Media", path: "/media/#find-your-event" }]} toPreview={(dropbox) => ({ dropbox })}>
+    <DraftPage title="Dropbox" note="Full photo and video folders from your events. Parents search for them under Find Your Media on the Media page." draft={draft} pages={[{ label: "Media", path: "/media/#find-your-media" }]} toPreview={(dropbox) => ({ dropbox })}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-medium">Events <span className="font-normal text-white/60">({events.length})</span></h2>
         <button type="button" onClick={() => setEditing("new")} className={primaryButton}><Plus className="h-4 w-4" />Add event</button>
@@ -92,7 +92,7 @@ function DropboxEditor({ event, onDone, onClose }: { event: DropboxEvent | null;
       <Field label="Dropbox link" error={errors.link} hint="In Dropbox, open the folder's Share menu and choose Copy link.">{(props) => <input {...props} type="url" inputMode="url" placeholder="https://www.dropbox.com/..." value={form.link} onChange={(change) => set({ link: change.target.value })} className={inputStyle} />}</Field>
       <label className="flex items-start gap-3">
         <input type="checkbox" checked={isLocked} onChange={(change) => handleLock(change.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-red-600" />
-        <span>Ask for a code<span className="block font-normal text-white/65">Everyone can see the event&apos;s name and date, but only people with the code can open the photos.</span></span>
+        <span>Ask for a code<span className="block font-normal text-white/65">Everyone can see the event&apos;s name and date, but only people with the code can view the media.</span></span>
       </label>
       {isLocked && (
         <Field label="Code" error={errors.code} hint="6 to 20 letters and numbers. A random code is harder to guess than a studio name.">{(props) => (

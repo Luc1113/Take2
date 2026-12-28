@@ -10,8 +10,9 @@ import { useCopy, useMedia } from "../../lib/useContent";
 type Selection = { video: Video } | { photos: Photo[]; index: number };
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500";
-// The part after # in the address, so /media/#find-your-event opens that tab.
-const FIND = "find-your-event";
+// The part after # in the address, so /media/#find-your-media opens that tab.
+const FIND = "find-your-media";
+const OLD_FIND = "find-your-event"; // Its first name. Links with it may already be in parents' inboxes.
 const viewTab = `-mb-px border-b-2 border-transparent pb-2.5 font-['Bebas_Neue'] text-3xl leading-none tracking-wide text-white/65 transition-colors hover:text-white data-[state=active]:border-red-600 data-[state=active]:text-white md:text-4xl ${focusRing}`;
 const sectionTitle = "font-['Bebas_Neue'] text-4xl tracking-wide md:text-5xl";
 
@@ -19,7 +20,7 @@ export function Media() {
   const copy = useCopy();
   const { hash } = useLocation();
   const navigate = useNavigate();
-  const view = hash === `#${FIND}` ? FIND : "featured";
+  const view = hash === `#${FIND}` || hash === `#${OLD_FIND}` ? FIND : "featured";
   const saved = useMedia();
   const events = visibleEvents(saved ?? []);
   const [tab, setTab] = useState("");
@@ -36,7 +37,7 @@ export function Media() {
       <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-6 md:pt-10">
         <Tabs.List aria-label="Media" className="flex gap-x-7 border-b border-white/15 sm:gap-x-10">
           <Tabs.Trigger value="featured" className={viewTab}>Featured</Tabs.Trigger>
-          <Tabs.Trigger value={FIND} className={viewTab}>Find Your Event</Tabs.Trigger>
+          <Tabs.Trigger value={FIND} className={viewTab}>Find Your Media</Tabs.Trigger>
         </Tabs.List>
       </div>
 
