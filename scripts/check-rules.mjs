@@ -41,6 +41,11 @@ const checks = [
   ["changing staff is refused", 403, () => create("staff/rules-check", { name: "x" }, { serverTime: false })],
   ["staff can be read", 200, () => fetch(`${root}/staff`)],
   ["courses can be read", 200, () => fetch(`${root}/courses`)],
+  ["Dropbox events can be read", 200, () => fetch(`${root}/dropbox`)],
+  ["adding a Dropbox event is refused", 403, () => create("dropbox/rules-check", { name: "x" }, { serverTime: false })],
+  ["listing locked Dropbox links is refused", 403, () => fetch(`${root}/dropboxLinks`)],
+  ["adding a locked Dropbox link is refused", 403, () => create("dropboxLinks/rules-check", { link: "https://www.dropbox.com/x" }, { serverTime: false })],
+  ["a wrong Dropbox code finds nothing", 404, () => fetch(`${root}/dropboxLinks/rules-check_WRONG1`)],
 ];
 
 const results = await Promise.all(

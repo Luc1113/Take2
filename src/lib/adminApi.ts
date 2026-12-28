@@ -2,7 +2,8 @@ import { connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, s
 import {
   collection, deleteDoc, doc, documentId, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch,
 } from "firebase/firestore/lite";
-import type { General } from "./content";
+import { diffRecords, type General } from "./content";
+import { codeKey, joinCodes, newestFirst, oldCodeKeys, toListed, type DropboxEvent, type ListedEvent } from "./dropbox";
 import { app, db } from "./firebase";
 import { EMULATOR } from "./firestoreRest";
 import { ADMIN_BROWSER } from "./metrics";
@@ -95,6 +96,31 @@ export const publishSite = (id: "copy" | "media", data: Record<string, unknown>)
 /** Leaves `offline` alone, so saving settings can't bring the site back or take it down. */
 export const publishGeneral = ({ offline: _, ...data }: General) => setDoc(doc(db, "site", "general"), data, { merge: true });
 
+/** Every Dropbox event, with the links and codes visitors can't see. */
+export async function listDropbox(): Promise<DropboxEvent[]> {
+  const [events, links] = await Promise.all([getDocs(collection(db, "dropbox")), getDocs(collection(db, "dropboxLinks"))]);
+  const listed = events.docs.map((item): ListedEvent => {
+    const data = item.data();
+    return { id: item.id, name: text(data.name), date: text(data.date), link: text(data.link), locked: data.locked === true };
+  });
+  return newestFirst(joinCodes(listed, links.docs.map((item) => ({ key: item.id, link: text(item.data().link) }))));
+}
+
+export async function publishDropbox(before: DropboxEvent[], after: DropboxEvent[]) {
+  const { saved, removed } = diffRecords(before, after);
+  // Looked up again rather than taken from `before`, so a code someone else just set can't be left working.
+  const { docs } = await getDocs(collection(db, "dropboxLinks"));
+  const batch = writeBatch(db);
+  for (const key of oldCodeKeys(docs.map((item) => item.id), saved, removed)) batch.delete(doc(db, "dropboxLinks", key));
+  for (const event of saved) {
+    const { id, ...data } = toListed(event);
+    batch.set(doc(db, "dropbox", id), data);
+    if (event.code) batch.set(doc(db, "dropboxLinks", codeKey(id, event.code)), { link: event.link });
+  }
+  for (const id of removed) batch.delete(doc(db, "dropbox", id));
+  await batch.commit();
+}
+
 // --- Outreach
 
 export async function listSignups(): Promise<Signup[]> {
@@ -172,7 +198,7 @@ export async function switchOffEditors(): Promise<number> {
 
 /** Everything in the database, as plain data. */
 export async function readEverything(): Promise<Record<string, Record<string, unknown>>> {
-  const names = ["site", "staff", "courses", "schedules", "signups", "metrics", "admins"];
+  const names = ["site", "staff", "courses", "dropbox", "dropboxLinks", "schedules", "signups", "metrics", "admins"];
   const plain = (value: unknown) => (value instanceof Timestamp ? value.toDate().toISOString() : value);
   const all = await Promise.all(names.map((name) => getDocs(collection(db, name))));
   return Object.fromEntries(names.map((name, index) => [name, Object.fromEntries(all[index].docs.map((item) =>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import * as Tabs from "@radix-ui/react-tabs";
 import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
+import { EventPhotos } from "../components/EventPhotos";
 import { shortEventDate, videoSrc, videoStill, visibleEvents, type Photo, type Video } from "../../lib/media";
 import { photoUrl } from "../../lib/mediaEvents";
 import { useCopy, useMedia } from "../../lib/useContent";
@@ -24,6 +25,8 @@ export function Media() {
       <h1 className="font-['Bebas_Neue'] text-6xl leading-[0.9] tracking-wide sm:text-7xl md:text-8xl">Photos & <span className="text-red-600">Films</span></h1>
       <div className="mt-6 h-0.5 w-24 bg-red-600" />
     </header>
+
+    <EventPhotos />
 
     {!events.length && <p role="status" className="mx-auto min-h-[50vh] max-w-7xl px-5 pt-10 text-lg text-white/65 sm:px-6">{saved ? "New photos and films are on the way." : "Loading..."}</p>}
     {events.length > 0 && <Tabs.Root value={active} onValueChange={setTab} className="mx-auto max-w-7xl px-5 pb-20 pt-10 sm:px-6">

@@ -92,6 +92,35 @@ service cloud.firestore {
       }
     }
 
+    // Event folders on Dropbox. Everyone can see the list, so a locked event must not have its link in here.
+    match /dropbox/{id} {
+      allow read: if true;
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidEvent(request.resource.data);
+
+      function isValidEvent(data) {
+        return data.keys().hasOnly(['name', 'date', 'link', 'locked'])
+          && data.keys().hasAll(['name', 'date', 'link', 'locked'])
+          && isText(data.name, 1, 60)
+          && isText(data.date, 0, 10)
+          && data.locked is bool
+          && (data.locked ? data.link == '' : isDropboxLink(data.link));
+      }
+    }
+    // A locked event's link is stored under the event's id and code, like <id>_PLAT2026. Visitors can ask for one
+    // by its exact name, which takes the code, but can't list them.
+    match /dropboxLinks/{key} {
+      allow get: if true;
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && key.matches('^[0-9a-f-]{36}_[A-Z0-9]{6,20}$')
+        && request.resource.data.keys().hasOnly(['link'])
+        && isDropboxLink(request.resource.data.link);
+    }
+    function isDropboxLink(value) {
+      return isText(value, 1, 2000) && value.matches('^https://(www[.])?dropbox[.]com/.+$');
+    }
+
     // One document per day of anonymous counts. A visitor can only add 1 at a time, and only for today.
     match /metrics/{day} {
       allow read: if isAdmin();

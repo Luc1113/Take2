@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { BarChart3, BookOpen, CalendarCheck, Images, LayoutDashboard, Mail, Menu, Settings, Type, UserCog, Users, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, CalendarCheck, FolderOpen, Images, LayoutDashboard, Mail, Menu, Settings, Type, UserCog, Users, X, type LucideIcon } from "lucide-react";
 import logo from "../../assets/logo.webp";
 import { signIn, signOutAdmin, watchAdmin, type AdminState, type AdminUser } from "../../lib/adminApi";
 import { useSeo } from "../../seo/useSeo";
@@ -8,6 +8,7 @@ import { CopyTab } from "../admin/CopyTab";
 import { CoursesTab } from "../admin/CoursesTab";
 import { DashboardTab } from "../admin/DashboardTab";
 import { UnsavedContext } from "../admin/draft";
+import { DropboxTab } from "../admin/DropboxTab";
 import { GeneralTab } from "../admin/GeneralTab";
 import { MailingListTab } from "../admin/MailingListTab";
 import { MediaTab } from "../admin/MediaTab";
@@ -24,6 +25,7 @@ const GROUPS: { name?: string; tabs: Tab[] }[] = [
   { name: "Content", tabs: [
     { id: "staff", label: "Staff", icon: Users, render: () => <StaffTab /> },
     { id: "media", label: "Photos & Videos", icon: Images, render: () => <MediaTab /> },
+    { id: "dropbox", label: "Dropbox", icon: FolderOpen, render: () => <DropboxTab /> },
     { id: "copy", label: "Copy", icon: Type, render: () => <CopyTab /> },
     { id: "courses", label: "Courses", icon: BookOpen, render: () => <CoursesTab /> },
   ] },

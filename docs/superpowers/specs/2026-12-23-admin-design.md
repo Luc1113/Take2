@@ -10,7 +10,7 @@ say, and see who has been in touch.
 ## Structure
 
 - **Dashboard:** new schedules, mailing list size, recent visits, next event, latest activity.
-- **Content:** Staff, Photos & Videos (uploads coming soon), Copy, Courses.
+- **Content:** Staff, Photos & Videos (uploads coming soon), Dropbox, Copy, Courses.
 - **Outreach:** Metrics, Mailing List, Submitted Schedules.
 - **Settings:** General (next event, announcement bar, form switches, contact details, and a danger zone for owners), Users
   (owners only).
@@ -31,6 +31,10 @@ say, and see who has been in touch.
 - Photos & Videos saves the arrangement of the Media page to `site/media`: events, their order, YouTube videos, and which of
   the photos already on the site go where. Until it is first saved, the page uses `src/lib/mediaEvents.ts`. Photos taken out
   of every event can be added back. Events with nothing in them are hidden from visitors.
+- Dropbox lists full photo folders that parents search for at the top of the Media page. `dropbox` holds what everyone can see.
+  An event with a code shows its name and date there, and its link is stored apart in `dropboxLinks`, named `<event id>_<code>`.
+  Visitors can fetch one of those by its exact name but can't list them, so the link is only sent to someone with the code.
+  Firestore can't slow down guessing, so codes are at least 6 characters and the admin suggests random ones.
 - Submitted schedules open on the same week calendar they were built on, with a list as the other view. Phones start on the
   list.
 - Danger zone actions happen straight away. Taking the site offline is saved apart from the other settings, so an open

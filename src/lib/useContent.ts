@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { byOrder, listCategories, type Catalog, type Category, type Course, type General, type StaffMember } from "./content";
 import { copyOr, type CopyKey, type CopyText } from "./copy";
+import { cleanCode, codeKey, isDropboxLink, newestFirst, readListed, toListed, type ListedEvent } from "./dropbox";
 import { fetchCollection, fetchDocument } from "./firestoreRest";
 import { readEvents, type MediaEvent } from "./media";
 import { hasPhoto, MEDIA_EVENTS } from "./mediaEvents";
@@ -80,6 +81,20 @@ export const useGeneral = () => useRemote<General | null>("general", previewDraf
 export function useMedia(): MediaEvent[] | null {
   const { data, failed } = useRemote("media", previewDraft()?.media, readMedia, true);
   return failed ? MEDIA_EVENTS : data;
+}
+
+const readDropbox = async () => newestFirst(readListed(await fetchCollection("dropbox")));
+export function useDropbox() {
+  const draft = previewDraft()?.dropbox;
+  return useRemote<ListedEvent[]>("dropbox", draft && newestFirst(draft.map(toListed)), readDropbox, true);
+}
+
+/** The Dropbox link for a locked event, or null if the code is wrong. */
+export async function unlockDropbox(id: string, code: string): Promise<string | null> {
+  const draft = previewDraft()?.dropbox;
+  if (draft) return draft.find((event) => event.id === id && event.code === cleanCode(code))?.link ?? null;
+  const link = (await fetchDocument<{ link: string }>(`dropboxLinks/${codeKey(id, code)}`))?.link;
+  return link && isDropboxLink(link) ? link : null;
 }
 
 export function useCopy() {
