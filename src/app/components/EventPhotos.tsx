@@ -33,10 +33,10 @@ export function EventPhotos() {
       ) : <>
         <div className="relative mt-5">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/60" />
-          <input type="search" aria-label="Search events by studio or date" placeholder="Studio or date" value={query} onChange={(event) => setQuery(event.target.value)} className="h-13 w-full border border-white/20 bg-black pl-12 pr-4 text-base text-white outline-none transition-colors placeholder:text-white/55 focus:border-red-600 [color-scheme:dark]" />
+          <input type="search" aria-label="Search events by title or date" placeholder="Title or date" value={query} onChange={(event) => setQuery(event.target.value)} className="h-13 w-full border border-white/20 bg-black pl-12 pr-4 text-base text-white outline-none transition-colors placeholder:text-white/55 focus:border-red-600 [color-scheme:dark]" />
         </div>
         <p role="status" className="sr-only">{query.trim() && `${found.length} ${found.length === 1 ? "event" : "events"} found`}</p>
-        {!found.length && <p className="border border-t-0 border-white/15 p-5 text-white/75">No events match &ldquo;{query.trim()}&rdquo;. Try part of the studio&apos;s name, or the date.</p>}
+        {!found.length && <p className="border border-t-0 border-white/15 p-5 text-white/75">No events match &ldquo;{query.trim()}&rdquo;. Try part of the title, or the date.</p>}
         <ul className="divide-y divide-white/10 border border-t-0 border-white/15 empty:hidden">
           {visible.map((event) => <EventRow key={event.id} event={event} />)}
         </ul>

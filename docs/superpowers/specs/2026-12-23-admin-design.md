@@ -36,6 +36,8 @@ say, and see who has been in touch.
   An event with a code shows its name and date there, and its link is stored apart in `dropboxLinks`, named `<event id>_<code>`.
   Visitors can fetch one of those by its exact name but can't list them, so the link is only sent to someone with the code.
   Firestore can't slow down guessing, so codes are at least 6 characters and the admin suggests random ones.
+- Build Your Experience can hold up to 4 rooms. Each day splits into a column per room, and a room can't be booked twice at once.
+  Plans store the room's name with each class and break, and leave it empty when there's only one room.
 - Submitted schedules open on the same week calendar they were built on, with a list as the other view. Phones start on the
   list.
 - Danger zone actions happen straight away. Taking the site offline is saved apart from the other settings, so an open

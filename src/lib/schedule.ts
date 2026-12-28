@@ -1,3 +1,4 @@
+import { formatTime } from "./calendar.ts";
 import { cleanSignup } from "./signups.ts";
 import type { Cleaned } from "./content.ts";
 
@@ -7,6 +8,7 @@ export const DAYS: Day[] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 // Names are saved with the plan, so it still reads right after a course is renamed or removed.
 export type PlanItem = {
   kind: "class" | "break"; day: Day; start: number; length: number; name: string; category: string; levels: string[];
+  room: string; // Empty when the plan only uses one
 };
 export type ContactInput = { firstName: string; lastName: string; studio: string; email: string; phone: string; message: string };
 
@@ -33,6 +35,33 @@ export const hoursLabel = (minutes: number) => `${Math.floor(minutes / 60)}h ${m
 export const planByDay = (items: PlanItem[]) =>
   DAYS.map((day) => ({ day, items: items.filter((item) => item.day === day).sort((a, b) => a.start - b.start) })).filter((entry) => entry.items.length);
 
+/** The rooms a plan uses, in the order they were built. Empty when it only uses one. */
+export const planRooms = (items: PlanItem[]): string[] => [...new Set(items.map((item) => item.room))].filter(Boolean);
+
+/** Such as "6 classes in 2 rooms, 7h 30m". */
+export function sizeLabel(items: PlanItem[]): string {
+  const classes = items.filter((item) => item.kind === "class").length;
+  const rooms = planRooms(items).length;
+  return `${classes} ${classes === 1 ? "class" : "classes"}${rooms > 1 ? ` in ${rooms} rooms` : ""}, ${hoursLabel(trainingMinutes(items))}`;
+}
+
+/** The plan as plain text, for sharing. */
+export function planText(items: PlanItem[]): string {
+  const line = ({ kind, start, length, name, category, levels, room }: PlanItem) => {
+    const time = kind === "break" ? `${formatTime(start)}–${formatTime(start + length)}` : formatTime(start);
+    const details = kind === "break" ? "" : ` (${category}, ${length} min)${levels.length ? ` [${levels.join("/")}]` : ""}`;
+    return `- ${time}${room && `, ${room}`}: ${name}${details}`;
+  };
+  return [
+    "My Take 2 Intensive Plan",
+    "",
+    ...planByDay(items).flatMap((entry) => [entry.day, ...entry.items.map(line), ""]),
+    `Total training time${planRooms(items).length > 1 ? ", all rooms" : ""}: ${hoursLabel(trainingMinutes(items))}`,
+    "",
+    "All times, levels, and details are just a starting point — happy to talk through and adjust anything together.",
+  ].join("\n");
+}
+
 const text = (value: unknown) => (typeof value === "string" ? value.slice(0, 300) : "");
 const minutes = (value: unknown) => (typeof value === "number" && value >= 0 && value <= 1440 ? value : 0);
 
@@ -47,6 +76,7 @@ export function readItems(raw: unknown): PlanItem[] {
       kind: item.kind === "break" ? "break" as const : "class" as const, day, start: minutes(item.start), length: minutes(item.length),
       name: text(item.name) || "Untitled", category: text(item.category),
       levels: Array.isArray(item.levels) ? item.levels.map(text).filter(Boolean).slice(0, 4) : [],
+      room: text(item.room),
     }];
   });
 }

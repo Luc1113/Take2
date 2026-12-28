@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
 import { createDocument } from "../../lib/firestoreRest";
-import { cleanContact, hoursLabel, trainingMinutes, type ContactInput, type PlanItem } from "../../lib/schedule";
+import { cleanContact, sizeLabel, type ContactInput, type PlanItem } from "../../lib/schedule";
 import type { Errors } from "../../lib/content";
 import { useContact } from "../../lib/useContent";
 import { clearError, focusField, FormField } from "./FormField";
@@ -22,7 +22,6 @@ export function SubmitSchedule({ open, onOpenChange, items }: { open: boolean; o
   const [errors, setErrors] = useState<Errors<ContactInput>>({});
   const [status, setStatus] = useState<"idle" | "sending" | "done" | "failed">("idle");
   const [sentTo, setSentTo] = useState("");
-  const classCount = items.filter((item) => item.kind === "class").length;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -67,7 +66,7 @@ export function SubmitSchedule({ open, onOpenChange, items }: { open: boolean; o
           <form ref={formRef} onSubmit={handleSubmit} onInput={clearError(setErrors)} noValidate className="relative">
             <DialogTitle className="pr-8 font-['Bebas_Neue'] text-4xl font-normal leading-none tracking-wide">Send Your Schedule</DialogTitle>
             <DialogDescription className="mt-2 text-base text-white/75">
-              {classCount} {classCount === 1 ? "class" : "classes"}, {hoursLabel(trainingMinutes(items))} of training. Tell us how to reach you.
+              {sizeLabel(items)} of training. Tell us how to reach you.
             </DialogDescription>
             <div className="mt-6 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
               {FIELDS.map(({ wide, ...field }) => (

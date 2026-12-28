@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Check,
@@ -18,10 +18,12 @@ import {
 
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../components/ui/hover-card";
+import { RoomsBar } from "../components/RoomsBar";
 import { SubmitSchedule } from "../components/SubmitSchedule";
 import { blockBox, DAY_END, DAY_START, formatHour, formatTime, GRID_HEIGHT, HOUR_MARKS, markTop, TIME_STEP } from "../../lib/calendar";
 import { colorBar, grouped, type Course, type Level } from "../../lib/content";
-import { DAYS, type Day, type PlanItem } from "../../lib/schedule";
+import { addRoom, isRoomFree, ONE_ROOM, readRooms, roomIn, roomNames, type Booking, type Room } from "../../lib/rooms";
+import { DAYS, planText, type Day, type PlanItem } from "../../lib/schedule";
 import { useCatalog, useContact, useCopy, useGeneral } from "../../lib/useContent";
 
 const DESKTOP_TIP_KEY = "take-2-class-builder-desktop-tip-dismissed";
@@ -32,6 +34,7 @@ let desktopTipShownThisSession = false;
 type ScheduledClass = {
   classId: string;
   day: Day;
+  room: string; // a room's id
   time: number; // minutes from midnight
   levels?: Level[];
 };
@@ -39,6 +42,7 @@ type ScheduledClass = {
 type ScheduledBreak = {
   id: string;
   day: Day;
+  room: string; // a room's id
   start: number; // minutes from midnight
   end: number; // minutes from midnight
   label: string;
@@ -46,7 +50,7 @@ type ScheduledBreak = {
 
 type DragPayload =
   | { kind: "new"; classId: string; levels?: Level[] }
-  | { kind: "move"; classId: string; fromDay: Day; fromTime: number; levels?: Level[] }
+  | { kind: "move"; classId: string; fromDay: Day; fromRoom: string; fromTime: number; levels?: Level[] }
   | { kind: "break-new"; length: number }
   | { kind: "break-move"; breakId: string; length: number };
 
@@ -61,6 +65,9 @@ const LEVEL_DESCRIPTIONS: Record<Level, string> = {
 };
 
 const NO_COURSES: Course[] = [];
+
+const LANE_WIDTH = 100; // px each room needs, so class names stay readable
+const SCROLL_EDGE = 48; // px from the side of the week where a drag starts scrolling it
 
 
 export function IntensivePackages() {
@@ -78,6 +85,8 @@ export function IntensivePackages() {
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<Day>("Monday");
   const [selectedTime, setSelectedTime] = useState(DAY_START + 60);
+  const [rooms, setRooms] = useState<Room[]>(ONE_ROOM);
+  const [pickedRoom, setPickedRoom] = useState(ONE_ROOM[0].id);
   const [selectedClassLevels, setSelectedClassLevels] = useState<Level[]>([]);
   const [schedule, setSchedule] = useState<ScheduledClass[]>([]);
   const [breaks, setBreaks] = useState<ScheduledBreak[]>([]);
@@ -86,6 +95,7 @@ export function IntensivePackages() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [showLevelInfo, setShowLevelInfo] = useState(false);
   const [dragOverDay, setDragOverDay] = useState<Day | null>(null);
+  const [dragOverRoom, setDragOverRoom] = useState<string | null>(null);
   const [dragOverTime, setDragOverTime] = useState<number | null>(null);
   const [dragPayload, setDragPayload] = useState<DragPayload | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
@@ -94,6 +104,12 @@ export function IntensivePackages() {
   const [mobileView, setMobileView] = useState<"explore" | "week">("explore");
   const [mobileDay, setMobileDay] = useState<Day>("Monday");
   const [mobileSheet, setMobileSheet] = useState<"class" | "break" | null>(null);
+  const weekRef = useRef<HTMLDivElement>(null);
+  const hasRooms = rooms.length > 1;
+  const dayWidth = hasRooms ? rooms.length * LANE_WIDTH : 122; // px, at the least
+  const names = roomNames(rooms);
+  const nameOf = (id: string) => names[rooms.findIndex((room) => room.id === id)] ?? "";
+  const selectedRoom = roomIn(rooms, pickedRoom);
 
   useEffect(() => {
     const mobile = window.matchMedia("(max-width: 1279px) and (pointer: coarse)");
@@ -120,8 +136,11 @@ export function IntensivePackages() {
       const saved = window.localStorage.getItem("take-2-intensive-plan");
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed?.schedule) setSchedule(parsed.schedule);
-        if (parsed?.breaks) setBreaks(parsed.breaks);
+        const savedRooms = readRooms(parsed?.rooms);
+        const inRoom = <T extends { room?: string }>(item: T) => ({ ...item, room: roomIn(savedRooms, item.room) });
+        setRooms(savedRooms);
+        if (parsed?.schedule) setSchedule(parsed.schedule.map(inRoom));
+        if (parsed?.breaks) setBreaks(parsed.breaks.map(inRoom));
       }
     } catch {
       // A private browser session may block local storage; the planner still works in memory.
@@ -132,11 +151,11 @@ export function IntensivePackages() {
   useEffect(() => {
     if (!hasLoaded) return;
     try {
-      window.localStorage.setItem("take-2-intensive-plan", JSON.stringify({ schedule, breaks }));
+      window.localStorage.setItem("take-2-intensive-plan", JSON.stringify({ schedule, breaks, rooms }));
     } catch {
       // Keep the current in-memory schedule when storage is unavailable.
     }
-  }, [schedule, breaks, hasLoaded]);
+  }, [schedule, breaks, rooms, hasLoaded]);
 
   // Drop classes that Take 2 has since removed from the catalog.
   useEffect(() => {
@@ -195,19 +214,23 @@ export function IntensivePackages() {
       ...breaks
         .filter((item) => item.day === mobileDay)
         .map((item) => ({ kind: "break" as const, time: item.start, item })),
-    ].sort((a, b) => a.time - b.time),
-    [breaks, mobileDay, schedule],
+    ].sort((a, b) => a.time - b.time || rooms.findIndex(({ id }) => id === a.item.room) - rooms.findIndex(({ id }) => id === b.item.room)),
+    [breaks, mobileDay, rooms, schedule],
   );
+
+  const overlapNotice = hasRooms
+    ? `${nameOf(selectedRoom)} is already busy then — pick a different time or room.`
+    : "That time overlaps another class or break — pick a different slot.";
 
   const addClass = (classId: string) => {
     const course = curriculum.find((entry) => entry.id === classId);
-    if (course && hasOverlap(selectedDay, selectedTime, course.duration)) {
-      flashNotice("That time overlaps another class or break — pick a different slot.");
+    if (course && hasOverlap(selectedDay, selectedRoom, selectedTime, course.duration)) {
+      flashNotice(overlapNotice);
       return;
     }
     setSchedule((current) => [
       ...current,
-      { classId, day: selectedDay, time: selectedTime, levels: selectedClassLevels },
+      { classId, day: selectedDay, room: selectedRoom, time: selectedTime, levels: selectedClassLevels },
     ]);
     setSchedulingId(null);
     setSelectedClassLevels([]);
@@ -218,8 +241,8 @@ export function IntensivePackages() {
   };
 
   const addMobileBreak = () => {
-    if (hasOverlap(selectedDay, selectedTime, DEFAULT_BREAK_LENGTH)) {
-      flashNotice("That time overlaps another class or break — pick a different slot.");
+    if (hasOverlap(selectedDay, selectedRoom, selectedTime, DEFAULT_BREAK_LENGTH)) {
+      flashNotice(overlapNotice);
       return;
     }
     setBreaks((current) => [
@@ -227,6 +250,7 @@ export function IntensivePackages() {
       {
         id: `break-${Date.now()}`,
         day: selectedDay,
+        room: selectedRoom,
         start: selectedTime,
         end: selectedTime + DEFAULT_BREAK_LENGTH,
         label: "Break",
@@ -256,9 +280,19 @@ export function IntensivePackages() {
     });
   };
 
-  const removeClass = (classId: string, day: Day, time: number) => {
-    setSchedule((current) => current.filter((item) => !(item.classId === classId && item.day === day && item.time === time)));
+  const keyOf = (item: ScheduledClass) => `${item.classId}-${item.day}-${item.room}-${item.time}`;
+  const removeClass = (target: ScheduledClass) => setSchedule((current) => current.filter((item) => keyOf(item) !== keyOf(target)));
+
+  const countInRoom = (id: string) => schedule.filter((item) => item.room === id).length + breaks.filter((item) => item.room === id).length;
+  const removeRoom = (id: string) => {
+    setSchedule((current) => current.filter((item) => item.room !== id));
+    setBreaks((current) => current.filter((item) => item.room !== id));
+    setRooms((current) => current.filter((room) => room.id !== id));
   };
+  const roomsBar = (
+    <RoomsBar rooms={rooms} names={names} countIn={countInRoom} onAdd={() => setRooms(addRoom)} onRemove={removeRoom}
+      onRename={(id, name) => setRooms((current) => current.map((room) => (room.id === id ? { ...room, name } : room)))} />
+  );
 
   const DEFAULT_BREAK_LENGTH = 30;
 
@@ -270,35 +304,25 @@ export function IntensivePackages() {
   const dragKeyOf = (payload: DragPayload | null) => {
     if (!payload) return null;
     if (payload.kind === "new") return payload.classId;
-    if (payload.kind === "move") return `${payload.classId}-${payload.fromDay}-${payload.fromTime}`;
+    if (payload.kind === "move") return `${payload.classId}-${payload.fromDay}-${payload.fromRoom}-${payload.fromTime}`;
     if (payload.kind === "break-new") return "break-source";
     return payload.breakId;
   };
   const draggingKey = dragKeyOf(dragPayload);
 
-  // Combined, time-sorted entries for a day, used to figure out where a dragged
-  // item should land and what time it should take on when the order changes.
-  const getDayEntries = (day: Day) => {
-    const classEntries = schedule
-      .filter((item) => item.day === day)
-      .map((item) => {
-        const course = curriculum.find((c) => c.id === item.classId);
-        return { key: `class-${item.classId}-${item.day}-${item.time}`, time: item.time, end: item.time + (course?.duration ?? 0) };
-      });
-    const breakEntries = breaks
-      .filter((item) => item.day === day)
-      .map((item) => ({ key: `break-${item.id}`, time: item.start, end: item.end }));
-    return [...classEntries, ...breakEntries].sort((a, b) => a.time - b.time);
-  };
+  const bookings: Booking[] = [
+    ...schedule.map((item) => {
+      const length = curriculum.find((course) => course.id === item.classId)?.duration ?? 0;
+      return { key: `class-${keyOf(item)}`, day: item.day, room: item.room, start: item.time, end: item.time + length };
+    }),
+    ...breaks.map((item) => ({ key: `break-${item.id}`, day: item.day, room: item.room, start: item.start, end: item.end })),
+  ];
 
   const snap = (value: number) => Math.round(value / TIME_STEP) * TIME_STEP;
 
-  // Guards against double-booking: true if [start, start+duration) would
-  // overlap any existing class or break on that day.
-  const hasOverlap = (day: Day, start: number, duration: number, excludeKey?: string) => {
-    const end = start + duration;
-    return getDayEntries(day).some((entry) => entry.key !== excludeKey && start < entry.end && end > entry.time);
-  };
+  // Guards against double-booking a room. Other rooms can be busy at the same time.
+  const hasOverlap = (day: Day, room: string, start: number, duration: number, excludeKey?: string) =>
+    !isRoomFree(bookings, { day, room, start, length: duration }, excludeKey);
 
   const durationOf = (payload: DragPayload) => {
     if (payload.kind === "break-new" || payload.kind === "break-move") return payload.length ?? DEFAULT_BREAK_LENGTH;
@@ -307,7 +331,7 @@ export function IntensivePackages() {
   };
 
   const excludeKeyOf = (payload: DragPayload) => {
-    if (payload.kind === "move") return `class-${payload.classId}-${payload.fromDay}-${payload.fromTime}`;
+    if (payload.kind === "move") return `class-${dragKeyOf(payload)}`;
     if (payload.kind === "break-move") return `break-${payload.breakId}`;
     return undefined;
   };
@@ -317,7 +341,7 @@ export function IntensivePackages() {
   // rather than guessing an insertion slot among existing cards. Pointer events
   // (not the HTML5 drag-and-drop API) mean this works the same on every browser
   // and on touch, where native drag-and-drop isn't supported at all.
-  const hitTest = (x: number, y: number, duration: number): { day: Day; time: number } | null => {
+  const hitTest = (x: number, y: number, duration: number): { day: Day; room: string; time: number } | null => {
     const el = document.elementFromPoint(x, y) as HTMLElement | null;
     const col = el?.closest("[data-day-col]") as HTMLElement | null;
     if (!col) return null;
@@ -326,13 +350,13 @@ export function IntensivePackages() {
     const ratio = Math.min(1, Math.max(0, (y - rect.top) / rect.height));
     const raw = DAY_START + ratio * (DAY_END - DAY_START);
     const time = Math.min(DAY_END - duration, Math.max(DAY_START, snap(raw)));
-    return { day, time };
+    return { day, room: col.dataset.room!, time };
   };
 
-  const applyDrop = (day: Day, time: number, payload: DragPayload) => {
+  const applyDrop = (day: Day, room: string, time: number, payload: DragPayload) => {
     const duration = durationOf(payload);
     const excludeKey = excludeKeyOf(payload);
-    if (hasOverlap(day, time, duration, excludeKey)) {
+    if (hasOverlap(day, room, time, duration, excludeKey)) {
       flashNotice("No room there — try a different spot.");
       return;
     }
@@ -340,13 +364,13 @@ export function IntensivePackages() {
     if (payload.kind === "break-new" || payload.kind === "break-move") {
       if (payload.kind === "break-move") {
         setBreaks((current) =>
-          current.map((item) => (item.id === payload.breakId ? { ...item, day, start: time, end: time + duration } : item)),
+          current.map((item) => (item.id === payload.breakId ? { ...item, day, room, start: time, end: time + duration } : item)),
         );
         flashNotice("Break moved.");
       } else {
         setBreaks((current) => [
           ...current,
-          { id: `break-${Date.now()}`, day, start: time, end: time + duration, label: "Break" },
+          { id: `break-${Date.now()}`, day, room, start: time, end: time + duration, label: "Break" },
         ]);
         flashNotice("Break added — click it to adjust the length.");
       }
@@ -359,14 +383,14 @@ export function IntensivePackages() {
     if (payload.kind === "move") {
       setSchedule((current) =>
         current.map((item) =>
-          item.classId === payload.classId && item.day === payload.fromDay && item.time === payload.fromTime
-            ? { ...item, day, time }
+          keyOf(item) === dragKeyOf(payload)
+            ? { ...item, day, room, time }
             : item,
         ),
       );
       flashNotice("Class moved.");
     } else {
-      setSchedule((current) => [...current, { classId: payload.classId, day, time, levels: payload.levels ?? [course.levels[0]] }]);
+      setSchedule((current) => [...current, { classId: payload.classId, day, room, time, levels: payload.levels ?? [course.levels[0]] }]);
       flashNotice("Class placed — drag it again anytime to adjust.");
     }
   };
@@ -383,34 +407,57 @@ export function IntensivePackages() {
     const startY = event.clientY;
     const duration = durationOf(payload);
     let dragging = false;
+    let pointer = { x: startX, y: startY };
+    let frame = 0;
+
+    const showHit = () => {
+      const hit = hitTest(pointer.x, pointer.y, duration);
+      setDragOverDay(hit?.day ?? null);
+      setDragOverRoom(hit?.room ?? null);
+      setDragOverTime(hit?.time ?? null);
+    };
+    // Holding a drag near either side of the week scrolls it, so days and rooms that are out of sight can be reached.
+    const scrollNearEdge = () => {
+      const week = weekRef.current;
+      const box = week?.getBoundingClientRect();
+      if (week && box && pointer.y > box.top && pointer.y < box.bottom && pointer.x > box.left && pointer.x < box.right) {
+        const before = week.scrollLeft;
+        if (pointer.x > box.right - SCROLL_EDGE) week.scrollLeft += 10;
+        else if (pointer.x < box.left + SCROLL_EDGE) week.scrollLeft -= 10;
+        if (week.scrollLeft !== before) showHit();
+      }
+      frame = requestAnimationFrame(scrollNearEdge);
+    };
 
     const onMove = (moveEvent: PointerEvent) => {
       if (!dragging) {
         if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 6) return;
         dragging = true;
         setDragPayload(payload);
+        frame = requestAnimationFrame(scrollNearEdge);
       }
       moveEvent.preventDefault();
-      setDragPos({ x: moveEvent.clientX, y: moveEvent.clientY });
-      const hit = hitTest(moveEvent.clientX, moveEvent.clientY, duration);
-      setDragOverDay(hit?.day ?? null);
-      setDragOverTime(hit?.time ?? null);
+      pointer = { x: moveEvent.clientX, y: moveEvent.clientY };
+      setDragPos(pointer);
+      showHit();
     };
 
     const cleanup = () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
       setDragPayload(null);
       setDragPos(null);
       setDragOverDay(null);
+      setDragOverRoom(null);
       setDragOverTime(null);
     };
 
     const onUp = (upEvent: PointerEvent) => {
       if (dragging) {
         const hit = hitTest(upEvent.clientX, upEvent.clientY, duration);
-        if (hit) applyDrop(hit.day, hit.time, payload);
+        if (hit) applyDrop(hit.day, hit.room, hit.time, payload);
       }
       cleanup();
     };
@@ -431,57 +478,26 @@ export function IntensivePackages() {
     if (editingBreakId === id) setEditingBreakId(null);
   };
 
-  const buildPlanText = () => {
-    const lines = DAYS.flatMap((day) => {
-      const dayItems = [
-        ...schedule
-          .filter((item) => item.day === day)
-          .map((item) => {
-            const course = curriculum.find((entry) => entry.id === item.classId);
-            return {
-              time: item.time,
-              text: `- ${formatTime(item.time)}: ${course?.name} (${course?.category}, ${course?.duration} min)${item.levels?.length ? ` [${item.levels.join("/")}]` : ""}`,
-            };
-          }),
-        ...breaks
-          .filter((item) => item.day === day)
-          .map((item) => ({
-            time: item.start,
-            text: `- ${formatTime(item.start)}–${formatTime(item.end)}: ${item.label}`,
-          })),
-      ].sort((a, b) => a.time - b.time);
-      if (!dayItems.length) return [];
-      return [day, ...dayItems.map((item) => item.text), ""];
-    });
-
-    return [
-      "My Take 2 Intensive Plan",
-      "",
-      ...lines,
-      `Total training time: ${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`,
-      "",
-      "All times, levels, and details are just a starting point — happy to talk through and adjust anything together.",
-    ].join("\n");
-  };
-
-  const planItems: PlanItem[] = [
-    ...schedule.flatMap((item) => {
+  // The name is only worth saying when there's more than one room.
+  const roomLabel = (id: string) => (hasRooms ? nameOf(id) : "");
+  const planItems: PlanItem[] = rooms.flatMap(({ id }) => [
+    ...schedule.filter((item) => item.room === id).flatMap((item) => {
       const course = curriculum.find((entry) => entry.id === item.classId);
       return course ? [{
         kind: "class" as const, day: item.day, start: item.time, length: course.duration,
-        name: course.name, category: course.category, levels: item.levels ?? [],
+        name: course.name, category: course.category, levels: item.levels ?? [], room: roomLabel(id),
       }] : [];
     }),
-    ...breaks.map((item) => ({
+    ...breaks.filter((item) => item.room === id).map((item) => ({
       kind: "break" as const, day: item.day, start: item.start, length: item.end - item.start,
-      name: item.label.trim() || "Break", category: "", levels: [],
+      name: item.label.trim() || "Break", category: "", levels: [], room: roomLabel(id),
     })),
-  ];
+  ]);
   const sendForConsultation = () => setShowSubmit(true);
   const pausedNote = <>We&apos;re not taking new schedules right now. You can still build one and export it, or email <a href={`mailto:${contact.email}`} className="text-white underline underline-offset-4">{contact.email}</a>.</>;
 
   const exportPlan = async () => {
-    const text = buildPlanText();
+    const text = planText(planItems);
     if (navigator.share) {
       try {
         await navigator.share({ title: "My Take 2 Intensive Plan", text });
@@ -623,12 +639,14 @@ export function IntensivePackages() {
               })}
             </div>
 
+            <div className="mt-5">{roomsBar}</div>
+
             <h2 className="mt-7 font-['Oswald'] text-xl uppercase tracking-wide">{mobileDay}</h2>
             <div className="mt-3 space-y-2.5">
               {mobileDayEntries.map((entry) => {
                 if (entry.kind === "break") return (
                   <article key={entry.item.id} className="relative rounded border border-amber-500/30 border-l-4 border-l-amber-500 bg-amber-500/10 px-4 py-3">
-                    <p className="text-[10px] text-amber-300/80">{formatTime(entry.item.start)} – {formatTime(entry.item.end)}</p>
+                    <p className="pr-7 text-xs text-amber-300/80">{formatTime(entry.item.start)} – {formatTime(entry.item.end)}{hasRooms && ` · ${nameOf(entry.item.room)}`}</p>
                     <h3 className="mt-1 font-['Oswald'] text-lg">{entry.item.label}</h3>
                     <button type="button" aria-label="Remove break" onClick={() => removeBreak(entry.item.id)} className="absolute right-2 top-2 p-2 text-white/35"><X className="h-4 w-4" /></button>
                   </article>
@@ -636,12 +654,12 @@ export function IntensivePackages() {
                 const course = curriculum.find((item) => item.id === entry.item.classId);
                 if (!course) return null;
                 return (
-                  <article key={`${entry.item.classId}-${entry.item.time}`} className="relative overflow-hidden rounded border border-white/10 bg-[#120d0f] px-4 py-3">
+                  <article key={keyOf(entry.item)} className="relative overflow-hidden rounded border border-white/10 bg-[#120d0f] px-4 py-3">
                     <span className={`absolute inset-y-0 left-0 w-1 ${colorOf(course.category)}`} />
-                    <p className="text-[10px] text-white/45">{formatTime(entry.item.time)} – {formatTime(entry.item.time + course.duration)}</p>
+                    <p className="pr-7 text-xs text-white/60">{formatTime(entry.item.time)} – {formatTime(entry.item.time + course.duration)}{hasRooms && ` · ${nameOf(entry.item.room)}`}</p>
                     <h3 className="mt-1 font-['Oswald'] text-xl">{course.name}</h3>
                     <p className="mt-1 text-[9px] uppercase tracking-wider text-red-400">{course.category}{entry.item.levels?.length ? ` · ${entry.item.levels.join(" / ")}` : ""}</p>
-                    <button type="button" aria-label={`Remove ${course.name}`} onClick={() => removeClass(entry.item.classId, entry.item.day, entry.item.time)} className="absolute right-2 top-2 p-2 text-white/35"><X className="h-4 w-4" /></button>
+                    <button type="button" aria-label={`Remove ${course.name}`} onClick={() => removeClass(entry.item)} className="absolute right-2 top-2 p-2 text-white/35"><X className="h-4 w-4" /></button>
                   </article>
                 );
               })}
@@ -677,6 +695,15 @@ export function IntensivePackages() {
               <div className="mt-5 grid grid-cols-7 gap-1">
                 {DAYS.map((day) => <button key={day} type="button" onClick={() => setSelectedDay(day)} className={`rounded border px-0.5 py-2 text-[9px] uppercase ${selectedDay === day ? "border-red-600 bg-red-600 text-white" : "border-white/15 bg-[#090909] text-white/45"}`}>{day.slice(0, 3)}</button>)}
               </div>
+
+              {hasRooms && (
+                <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-white/60">
+                  Room
+                  <select value={selectedRoom} onChange={(event) => setPickedRoom(event.target.value)} className="mt-2 h-12 w-full rounded border border-white/20 bg-[#090909] px-3 text-base normal-case tracking-normal text-white outline-none focus:border-red-600">
+                    {rooms.map((room, index) => <option key={room.id} value={room.id}>{names[index]}</option>)}
+                  </select>
+                </label>
+              )}
 
               {mobileSheet === "class" && mobileCourse && (
                 <div className="mt-4">
@@ -895,12 +922,22 @@ export function IntensivePackages() {
                             >
                               <div className="space-y-4 border-t border-red-600/20 bg-red-950/10 p-4">
                                 <div className="grid gap-3 sm:grid-cols-2">
-                                  <label className="text-xs font-semibold uppercase tracking-wider text-white/45">
-                                    Day
-                                    <select value={selectedDay} onChange={(event) => setSelectedDay(event.target.value as Day)} className="mt-2 h-11 w-full border border-white/15 bg-black px-3 text-sm normal-case tracking-normal text-white outline-none focus:border-red-600">
-                                      {DAYS.map((day) => <option key={day}>{day}</option>)}
-                                    </select>
-                                  </label>
+                                  <div className="space-y-3">
+                                    <label className="block text-xs font-semibold uppercase tracking-wider text-white/45">
+                                      Day
+                                      <select value={selectedDay} onChange={(event) => setSelectedDay(event.target.value as Day)} className="mt-2 h-11 w-full border border-white/15 bg-black px-3 text-sm normal-case tracking-normal text-white outline-none focus:border-red-600">
+                                        {DAYS.map((day) => <option key={day}>{day}</option>)}
+                                      </select>
+                                    </label>
+                                    {hasRooms && (
+                                      <label className="block text-xs font-semibold uppercase tracking-wider text-white/45">
+                                        Room
+                                        <select value={selectedRoom} onChange={(event) => setPickedRoom(event.target.value)} className="mt-2 h-11 w-full border border-white/15 bg-black px-3 text-sm normal-case tracking-normal text-white outline-none focus:border-red-600">
+                                          {rooms.map((room, index) => <option key={room.id} value={room.id}>{names[index]}</option>)}
+                                        </select>
+                                      </label>
+                                    )}
+                                  </div>
                                   <div className="text-xs font-semibold uppercase tracking-wider text-white/45">
                                     Levels
                                     <p className="mt-1 text-[9px] font-normal normal-case tracking-normal text-white/30">
@@ -986,6 +1023,8 @@ export function IntensivePackages() {
                 )}
               </div>
 
+              <div className="mb-3">{roomsBar}</div>
+
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div
                   onPointerDown={(event) => beginDrag(event, { kind: "break-new", length: DEFAULT_BREAK_LENGTH })}
@@ -1000,11 +1039,11 @@ export function IntensivePackages() {
                 <p className="text-[11px] text-white/35">Drag onto a day to add — click a placed break to change its length</p>
               </div>
 
-              <div className="overflow-x-auto overflow-y-hidden border border-white/10 bg-[#070707] shadow-[0_16px_60px_rgba(0,0,0,0.24)]">
-                <div className="flex min-w-[900px]">
+              <div ref={weekRef} className="overflow-x-auto overflow-y-hidden border border-white/10 bg-[#070707] shadow-[0_16px_60px_rgba(0,0,0,0.24)]">
+                <div className="flex" style={{ minWidth: 48 + DAYS.length * dayWidth }}>
                   {/* Hour gutter, like the time column on the left of Google Calendar */}
-                  <div className="w-12 shrink-0 border-r border-white/10">
-                    <div className="h-[52px] border-b border-white/10" />
+                  <div className="sticky left-0 z-[25] w-12 shrink-0 border-r border-white/10 bg-[#070707]">
+                    <div className={`${hasRooms ? "h-[82px]" : "h-[52px]"} border-b border-white/10`} />
                     <div className="relative" style={{ height: GRID_HEIGHT }}>
                       {HOUR_MARKS.map((mark) => (
                         <div
@@ -1022,204 +1061,218 @@ export function IntensivePackages() {
 
                   {DAYS.map((day) => {
                     const dayClasses = schedule.filter((item) => item.day === day);
-                    const dayBreaks = breaks.filter((item) => item.day === day);
-                    const dayEntries = [
-                      ...dayClasses.map((item) => ({ kind: "class" as const, time: item.time, item })),
-                      ...dayBreaks.map((item) => ({ kind: "break" as const, time: item.start, item })),
-                    ].sort((a, b) => a.time - b.time);
-                    const previewDuration = dragPayload ? durationOf(dragPayload) : 0;
-                    const showPreview = dragOverDay === day && dragOverTime !== null && dragPayload;
-                    const previewOverlaps =
-                      showPreview && hasOverlap(day, dragOverTime!, previewDuration, excludeKeyOf(dragPayload!));
 
                     return (
-                      <div key={day} className="min-w-[110px] flex-1 border-r border-white/10 last:border-r-0">
+                      <div key={day} className={`min-w-0 flex-1 basis-0 border-r last:border-r-0 ${hasRooms ? "border-white/30" : "border-white/10"}`}>
                         <div className="h-[52px] border-b border-white/10 bg-white/[0.035] px-2 py-2 text-center">
                           <p className="font-['Oswald'] text-sm uppercase tracking-wider text-white/80">{day.slice(0, 3)}</p>
                           <p className="mt-0.5 text-[10px] uppercase tracking-wider text-white/30">{dayClasses.length} {dayClasses.length === 1 ? "class" : "classes"}</p>
                         </div>
-                        <div
-                          data-day-col={day}
-                          className={`relative transition ${dragOverDay === day ? "bg-red-600/[0.05]" : ""}`}
-                          style={{ height: GRID_HEIGHT }}
-                        >
-                          {/* Hour gridlines */}
-                          {HOUR_MARKS.map((mark) => (
-                            <div
-                              key={mark}
-                              style={{ top: markTop(mark) }}
-                              className="pointer-events-none absolute inset-x-0 border-t border-white/[0.05]"
-                            />
-                          ))}
+                        <div className="flex">
+                          {rooms.map((room, index) => {
+                            const laneClasses = dayClasses.filter((item) => item.room === room.id);
+                            const laneBreaks = breaks.filter((item) => item.day === day && item.room === room.id);
+                            const laneEntries = [
+                              ...laneClasses.map((item) => ({ kind: "class" as const, time: item.time, item })),
+                              ...laneBreaks.map((item) => ({ kind: "break" as const, time: item.start, item })),
+                            ].sort((a, b) => a.time - b.time);
+                            const previewDuration = dragPayload ? durationOf(dragPayload) : 0;
+                            const showPreview = dragOverDay === day && dragOverRoom === room.id && dragOverTime !== null && dragPayload;
+                            const previewOverlaps =
+                              showPreview && hasOverlap(day, room.id, dragOverTime!, previewDuration, excludeKeyOf(dragPayload!));
 
-                          {!dayEntries.length && !showPreview && (
-                            <p className="pointer-events-none absolute inset-x-1 top-2 text-center text-[9px] uppercase leading-4 tracking-wider text-white/18">
-                              Drop here
-                            </p>
-                          )}
-
-                          {dayEntries.map((entry) => {
-                            if (entry.kind === "class") {
-                              const course = curriculum.find((c) => c.id === entry.item.classId);
-                              if (!course) return null;
-                              const dragKey = `${entry.item.classId}-${entry.item.day}-${entry.item.time}`;
-                              return (
-                                <HoverCard
-                                  key={dragKey}
-                                  openDelay={300}
-                                  closeDelay={80}
-                                  open={detailKey === dragKey && !dragPayload}
-                                  onOpenChange={(open) => setDetailKey(open ? dragKey : null)}
-                                >
-                                <motion.div
-                                  layout
-                                  onPointerDown={(event) =>
-                                    beginDrag(event, {
-                                      kind: "move",
-                                      classId: entry.item.classId,
-                                      fromDay: entry.item.day,
-                                      fromTime: entry.item.time,
-                                      levels: entry.item.levels,
-                                    })
-                                  }
-                                  style={{ touchAction: "none", ...blockBox(entry.item.time, course.duration) }}
-                                  className={`group absolute inset-x-1 z-10 cursor-grab overflow-hidden border border-white/10 bg-[#151013] text-left leading-tight transition hover:border-red-600/50 active:cursor-grabbing ${
-                                    draggingKey === dragKey ? "opacity-40" : ""
-                                  }`}
-                                >
-                                  <span className={`absolute inset-y-0 left-0 w-0.5 ${colorOf(course.category)}`} />
-                                  <HoverCardTrigger asChild>
-                                    <div
-                                      tabIndex={0}
-                                      onPointerUp={(event) => {
-                                        // Touch screens have no hover, so a tap opens the details.
-                                        if (event.pointerType === "touch" && !dragPayload) setDetailKey(dragKey);
-                                      }}
-                                      className="flex h-full select-none flex-col justify-center px-1.5 py-1 outline-none focus-visible:bg-red-600/15"
-                                    >
-                                      <p className="truncate pl-1.5 text-[10px] font-semibold uppercase tracking-wider text-red-400">{formatTime(entry.item.time)}</p>
-                                      <p className="truncate pl-1.5 font-['Oswald'] text-[13px] leading-tight text-white">{course.name}</p>
-                                      {course.duration >= 60 && entry.item.levels && entry.item.levels.length > 0 && (
-                                        <p className="truncate pl-1.5 text-[9px] uppercase tracking-wider text-white/55">{entry.item.levels.join(" / ")}</p>
-                                      )}
-                                    </div>
-                                  </HoverCardTrigger>
-                                  <button
-                                    onClick={() => removeClass(entry.item.classId, entry.item.day, entry.item.time)}
-                                    aria-label={`Remove ${course.name}`}
-                                    className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center text-white/25 opacity-0 transition hover:text-red-400 group-hover:opacity-100 focus:opacity-100"
-                                  >
-                                    <X className="h-3 w-3" />
-                                  </button>
-                                </motion.div>
-                                <HoverCardContent side="right" align="start" sideOffset={8} collisionPadding={12} className="w-72 rounded-none border-white/20 bg-[#0a0a0a] p-0 text-white shadow-2xl">
-                                  <div className={`h-1 ${colorOf(course.category)}`} />
-                                  <div className="p-4">
-                                    <p className="text-xs text-white/60">{course.category}</p>
-                                    <p className="mt-0.5 font-['Oswald'] text-lg leading-tight tracking-wide">{course.name}</p>
-                                    <p className="mt-2 text-sm text-red-400">
-                                      {formatTime(entry.item.time)} – {formatTime(entry.item.time + course.duration)} ({course.duration} min)
-                                    </p>
-                                    {entry.item.levels && entry.item.levels.length > 0 && <p className="mt-1 text-sm text-white/75">{entry.item.levels.join(", ")}</p>}
-                                    <p className="mt-3 border-t border-white/10 pt-3 text-sm leading-6 text-white/75">{course.description}</p>
-                                  </div>
-                                </HoverCardContent>
-                                </HoverCard>
-                              );
-                            }
-
-                            const isEditing = editingBreakId === entry.item.id;
-                            const length = entry.item.end - entry.item.start;
-                            const isShort = length < 30;
                             return (
-                              <motion.div
-                                layout
-                                key={entry.item.id}
-                                onPointerDown={
-                                  isEditing ? undefined : (event) => beginDrag(event, { kind: "break-move", breakId: entry.item.id, length })
-                                }
-                                title={isEditing ? undefined : `${entry.item.label}, ${formatTime(entry.item.start)}–${formatTime(entry.item.end)}`}
-                                style={{ touchAction: "none", ...blockBox(entry.item.start, length) }}
-                                className={`group absolute inset-x-1 flex flex-col justify-center border border-amber-500/40 bg-[#17110a] px-1.5 text-left leading-tight transition hover:border-amber-500/70 ${
-                                  isEditing ? "z-30 overflow-visible" : "z-10 cursor-grab overflow-hidden active:cursor-grabbing"
-                                } ${draggingKey === entry.item.id ? "opacity-40" : ""}`}
-                              >
-                                <button onClick={() => setEditingBreakId(isEditing ? null : entry.item.id)} className="w-full select-none text-left">
-                                  {isShort ? (
-                                    <p className="truncate text-[10px] font-semibold leading-none text-amber-400">{entry.item.label} · {length} min</p>
-                                  ) : (
-                                    <>
-                                      <p className="truncate text-[9px] font-semibold uppercase leading-tight tracking-wider text-amber-400">
-                                        {formatTime(entry.item.start)}–{formatTime(entry.item.end)}
-                                      </p>
-                                      <p className="truncate font-['Oswald'] text-xs leading-tight text-white/70">{entry.item.label}</p>
-                                    </>
-                                  )}
-                                </button>
-                                <button
-                                  onClick={() => removeBreak(entry.item.id)}
-                                  aria-label={`Remove ${entry.item.label}`}
-                                  className={`absolute right-0.5 flex w-5 items-center justify-center bg-[#17110a] text-white/60 opacity-0 transition hover:text-red-400 group-hover:opacity-100 focus:opacity-100 ${isShort ? "inset-y-0" : "top-0.5 h-5"}`}
+                              <div key={room.id} className="min-w-0 flex-1 basis-0 border-r border-white/10 last:border-r-0">
+                                {hasRooms && <p title={names[index]} className="h-[30px] truncate border-b border-white/10 bg-white/[0.035] px-1.5 text-center text-xs leading-[29px] text-white/75">{names[index]}</p>}
+                                <div
+                                  data-day-col={day}
+                                  data-room={room.id}
+                                  className={`relative transition ${dragOverDay === day && dragOverRoom === room.id ? "bg-red-600/[0.05]" : ""}`}
+                                  style={{ height: GRID_HEIGHT }}
                                 >
-                                  <X className="h-3 w-3" />
-                                </button>
+                                  {/* Hour gridlines */}
+                                  {HOUR_MARKS.map((mark) => (
+                                    <div
+                                      key={mark}
+                                      style={{ top: markTop(mark) }}
+                                      className="pointer-events-none absolute inset-x-0 border-t border-white/[0.05]"
+                                    />
+                                  ))}
 
-                                {isEditing && (
-                                  <div
-                                    className={`absolute w-56 space-y-2 border border-amber-500/30 bg-[#0a0a0a] p-3 shadow-2xl ${
-                                      DAYS.indexOf(day) >= 5 ? "right-0" : "left-0"
-                                    } ${entry.item.start >= DAY_END - 180 ? "bottom-full mb-1" : "top-full mt-1"}`}
-                                  >
-                                    <input
-                                      value={entry.item.label}
-                                      onChange={(event) => updateBreak(entry.item.id, { label: event.target.value })}
-                                      placeholder="Break"
-                                      className="h-8 w-full border border-white/15 bg-black px-2 text-xs text-white outline-none focus:border-amber-500"
-                                    />
-                                    <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-white/40">
-                                      <span>Length</span>
-                                      <span className="text-amber-400">{length} min</span>
-                                    </div>
-                                    <input
-                                      type="range"
-                                      min={TIME_STEP}
-                                      max={Math.min(240, DAY_END - entry.item.start)}
-                                      step={TIME_STEP}
-                                      value={length}
-                                      onChange={(event) => {
-                                        const newLength = Number(event.target.value);
-                                        updateBreak(entry.item.id, { end: Math.min(DAY_END, entry.item.start + newLength) });
+                                  {!laneEntries.length && !showPreview && (
+                                    <p className="pointer-events-none absolute inset-x-1 top-2 text-center text-[9px] uppercase leading-4 tracking-wider text-white/18">
+                                      Drop here
+                                    </p>
+                                  )}
+
+                                  {laneEntries.map((entry) => {
+                                    if (entry.kind === "class") {
+                                      const course = curriculum.find((c) => c.id === entry.item.classId);
+                                      if (!course) return null;
+                                      const dragKey = keyOf(entry.item);
+                                      return (
+                                        <HoverCard
+                                          key={dragKey}
+                                          openDelay={300}
+                                          closeDelay={80}
+                                          open={detailKey === dragKey && !dragPayload}
+                                          onOpenChange={(open) => setDetailKey(open ? dragKey : null)}
+                                        >
+                                        <motion.div
+                                          layout
+                                          onPointerDown={(event) =>
+                                            beginDrag(event, {
+                                              kind: "move",
+                                              classId: entry.item.classId,
+                                              fromDay: entry.item.day,
+                                              fromRoom: entry.item.room,
+                                              fromTime: entry.item.time,
+                                              levels: entry.item.levels,
+                                            })
+                                          }
+                                          style={{ touchAction: "none", ...blockBox(entry.item.time, course.duration) }}
+                                          className={`group absolute inset-x-1 z-10 cursor-grab overflow-hidden border border-white/10 bg-[#151013] text-left leading-tight transition hover:border-red-600/50 active:cursor-grabbing ${
+                                            draggingKey === dragKey ? "opacity-40" : ""
+                                          }`}
+                                        >
+                                          <span className={`absolute inset-y-0 left-0 w-0.5 ${colorOf(course.category)}`} />
+                                          <HoverCardTrigger asChild>
+                                            <div
+                                              tabIndex={0}
+                                              onPointerUp={(event) => {
+                                                // Touch screens have no hover, so a tap opens the details.
+                                                if (event.pointerType === "touch" && !dragPayload) setDetailKey(dragKey);
+                                              }}
+                                              className="flex h-full select-none flex-col justify-center px-1.5 py-1 outline-none focus-visible:bg-red-600/15"
+                                            >
+                                              <p className="truncate pl-1.5 text-[10px] font-semibold uppercase tracking-wider text-red-400">{formatTime(entry.item.time)}</p>
+                                              <p className={`pl-1.5 font-['Oswald'] text-[13px] leading-tight text-white ${course.duration >= 60 ? "line-clamp-2" : "truncate"}`}>{course.name}</p>
+                                              {course.duration >= 60 && entry.item.levels && entry.item.levels.length > 0 && (
+                                                <p className="truncate pl-1.5 text-[9px] uppercase tracking-wider text-white/55">{entry.item.levels.join(" / ")}</p>
+                                              )}
+                                            </div>
+                                          </HoverCardTrigger>
+                                          <button
+                                            onClick={() => removeClass(entry.item)}
+                                            aria-label={`Remove ${course.name}`}
+                                            className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center text-white/25 opacity-0 transition hover:text-red-400 group-hover:opacity-100 focus:opacity-100"
+                                          >
+                                            <X className="h-3 w-3" />
+                                          </button>
+                                        </motion.div>
+                                        <HoverCardContent side="right" align="start" sideOffset={8} collisionPadding={12} className="w-72 rounded-none border-white/20 bg-[#0a0a0a] p-0 text-white shadow-2xl">
+                                          <div className={`h-1 ${colorOf(course.category)}`} />
+                                          <div className="p-4">
+                                            <p className="text-xs text-white/60">{course.category}</p>
+                                            <p className="mt-0.5 font-['Oswald'] text-lg leading-tight tracking-wide">{course.name}</p>
+                                            <p className="mt-2 text-sm text-red-400">
+                                              {formatTime(entry.item.time)} – {formatTime(entry.item.time + course.duration)} ({course.duration} min)
+                                            </p>
+                                            {hasRooms && <p className="mt-1 text-sm text-white/75">{names[index]}</p>}
+                                            {entry.item.levels && entry.item.levels.length > 0 && <p className="mt-1 text-sm text-white/75">{entry.item.levels.join(", ")}</p>}
+                                            <p className="mt-3 border-t border-white/10 pt-3 text-sm leading-6 text-white/75">{course.description}</p>
+                                          </div>
+                                        </HoverCardContent>
+                                        </HoverCard>
+                                      );
+                                    }
+
+                                    const isEditing = editingBreakId === entry.item.id;
+                                    const length = entry.item.end - entry.item.start;
+                                    const isShort = length < 30;
+                                    return (
+                                      <motion.div
+                                        layout
+                                        key={entry.item.id}
+                                        onPointerDown={
+                                          isEditing ? undefined : (event) => beginDrag(event, { kind: "break-move", breakId: entry.item.id, length })
+                                        }
+                                        title={isEditing ? undefined : `${entry.item.label}, ${formatTime(entry.item.start)}–${formatTime(entry.item.end)}`}
+                                        style={{ touchAction: "none", ...blockBox(entry.item.start, length) }}
+                                        className={`group absolute inset-x-1 flex flex-col justify-center border border-amber-500/40 bg-[#17110a] px-1.5 text-left leading-tight transition hover:border-amber-500/70 ${
+                                          isEditing ? "z-30 overflow-visible" : "z-10 cursor-grab overflow-hidden active:cursor-grabbing"
+                                        } ${draggingKey === entry.item.id ? "opacity-40" : ""}`}
+                                      >
+                                        <button onClick={() => setEditingBreakId(isEditing ? null : entry.item.id)} className="w-full select-none text-left">
+                                          {isShort ? (
+                                            <p className="truncate text-[10px] font-semibold leading-none text-amber-400">{entry.item.label} · {length} min</p>
+                                          ) : (
+                                            <>
+                                              <p className="truncate text-[9px] font-semibold uppercase leading-tight tracking-wider text-amber-400">
+                                                {formatTime(entry.item.start)}–{formatTime(entry.item.end)}
+                                              </p>
+                                              <p className="truncate font-['Oswald'] text-xs leading-tight text-white/70">{entry.item.label}</p>
+                                            </>
+                                          )}
+                                        </button>
+                                        <button
+                                          onClick={() => removeBreak(entry.item.id)}
+                                          aria-label={`Remove ${entry.item.label}`}
+                                          className={`absolute right-0.5 flex w-5 items-center justify-center bg-[#17110a] text-white/60 opacity-0 transition hover:text-red-400 group-hover:opacity-100 focus:opacity-100 ${isShort ? "inset-y-0" : "top-0.5 h-5"}`}
+                                        >
+                                          <X className="h-3 w-3" />
+                                        </button>
+
+                                        {isEditing && (
+                                          <div
+                                            className={`absolute w-56 space-y-2 border border-amber-500/30 bg-[#0a0a0a] p-3 shadow-2xl ${
+                                              DAYS.indexOf(day) >= 5 ? "right-0" : "left-0"
+                                            } ${entry.item.start >= DAY_END - 180 ? "bottom-full mb-1" : "top-full mt-1"}`}
+                                          >
+                                            <input
+                                              value={entry.item.label}
+                                              onChange={(event) => updateBreak(entry.item.id, { label: event.target.value })}
+                                              placeholder="Break"
+                                              className="h-8 w-full border border-white/15 bg-black px-2 text-xs text-white outline-none focus:border-amber-500"
+                                            />
+                                            <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-white/40">
+                                              <span>Length</span>
+                                              <span className="text-amber-400">{length} min</span>
+                                            </div>
+                                            <input
+                                              type="range"
+                                              min={TIME_STEP}
+                                              max={Math.min(240, DAY_END - entry.item.start)}
+                                              step={TIME_STEP}
+                                              value={length}
+                                              onChange={(event) => {
+                                                const newLength = Number(event.target.value);
+                                                updateBreak(entry.item.id, { end: Math.min(DAY_END, entry.item.start + newLength) });
+                                              }}
+                                              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-amber-500"
+                                            />
+                                            <button
+                                              onClick={() => setEditingBreakId(null)}
+                                              className="h-8 w-full bg-amber-500 text-[10px] font-bold uppercase tracking-wider text-black transition hover:bg-amber-400"
+                                            >
+                                              Done
+                                            </button>
+                                          </div>
+                                        )}
+                                      </motion.div>
+                                    );
+                                  })}
+
+                                  {/* Live drop preview, like the shaded block Google Calendar shows while dragging */}
+                                  {showPreview && (
+                                    <div
+                                      style={{
+                                        ...blockBox(dragOverTime!, previewDuration),
                                       }}
-                                      className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-amber-500"
-                                    />
-                                    <button
-                                      onClick={() => setEditingBreakId(null)}
-                                      className="h-8 w-full bg-amber-500 text-[10px] font-bold uppercase tracking-wider text-black transition hover:bg-amber-400"
+                                      className={`pointer-events-none absolute inset-x-1 z-20 border border-dashed px-1.5 ${previewDuration < 30 ? "" : "py-1"} ${
+                                        previewOverlaps ? "border-red-500 bg-red-500/20" : "border-red-500 bg-red-500/10"
+                                      }`}
                                     >
-                                      Done
-                                    </button>
-                                  </div>
-                                )}
-                              </motion.div>
+                                      <p className="truncate text-[9px] font-semibold uppercase tracking-wider text-white">
+                                        {formatTime(dragOverTime!)}
+                                        {previewOverlaps ? " · No room" : ""}
+                                      </p>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
                             );
                           })}
-
-                          {/* Live drop preview, like the shaded block Google Calendar shows while dragging */}
-                          {showPreview && (
-                            <div
-                              style={{
-                                ...blockBox(dragOverTime!, previewDuration),
-                              }}
-                              className={`pointer-events-none absolute inset-x-1 z-20 border border-dashed px-1.5 ${previewDuration < 30 ? "" : "py-1"} ${
-                                previewOverlaps ? "border-red-500 bg-red-500/20" : "border-red-500 bg-red-500/10"
-                              }`}
-                            >
-                              <p className="truncate text-[9px] font-semibold uppercase tracking-wider text-white">
-                                {formatTime(dragOverTime!)}
-                                {previewOverlaps ? " · No room" : ""}
-                              </p>
-                            </div>
-                          )}
                         </div>
                       </div>
                     );
@@ -1234,7 +1287,7 @@ export function IntensivePackages() {
                     <p className="mt-1 font-['Oswald'] text-lg text-white">{schedule.length} {schedule.length === 1 ? "class" : "classes"}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs uppercase tracking-wider text-white/35">Training time</p>
+                    <p className="text-xs uppercase tracking-wider text-white/35">{hasRooms ? "Training time, all rooms" : "Training time"}</p>
                     <p className="mt-1 font-['Oswald'] text-lg text-red-500">{Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m</p>
                   </div>
                 </div>

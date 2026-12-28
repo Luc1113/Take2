@@ -3,7 +3,7 @@ import { CalendarDays, ChevronDown, List, Search } from "lucide-react";
 import { removeSchedule, setScheduleStatus } from "../../lib/adminApi";
 import { formatTime } from "../../lib/calendar";
 import { colorBar } from "../../lib/content";
-import { hoursLabel, planByDay, STATUSES, trainingMinutes, type Status, type Submission } from "../../lib/schedule";
+import { planByDay, sizeLabel, STATUSES, type Status, type Submission } from "../../lib/schedule";
 import { useCatalog } from "../../lib/useContent";
 import { shortDate, type Outreach } from "./outreach";
 import { ConfirmButton, Empty, inputStyle, PageTitle, Problem } from "./ui";
@@ -70,7 +70,6 @@ export function SchedulesTab({ outreach }: { outreach: Outreach }) {
           {visible.map((item) => {
             const isOpen = openId === item.id;
             const name = `${item.firstName} ${item.lastName}`;
-            const classes = item.items.filter((entry) => entry.kind === "class").length;
             return (
               <li key={item.id} className="border border-white/15">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
@@ -78,7 +77,7 @@ export function SchedulesTab({ outreach }: { outreach: Outreach }) {
                     <ChevronDown className={`mt-1 h-5 w-5 shrink-0 text-red-500 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                     <span className="min-w-0">
                       <span className="block break-words font-medium">{name}{item.studio && `, ${item.studio}`}</span>
-                      <span className="block text-white/70">{classes} {classes === 1 ? "class" : "classes"}, {hoursLabel(trainingMinutes(item.items))} · {shortDate(item.createdAt)}</span>
+                      <span className="block text-white/70">{sizeLabel(item.items)} · {shortDate(item.createdAt)}</span>
                     </span>
                   </button>
                   <label className="flex items-center gap-2.5">
@@ -112,7 +111,7 @@ export function SchedulesTab({ outreach }: { outreach: Outreach }) {
                             {items.map((entry, index) => (
                               <li key={index} className={entry.kind === "break" ? "text-white/60" : ""}>
                                 <span className="block">{entry.name}{entry.category && <span className="text-white/65"> · {entry.category}</span>}</span>
-                                <span className="block text-sm text-white/70">{formatTime(entry.start)} – {formatTime(entry.start + entry.length)}{entry.levels.length > 0 && ` · ${entry.levels.join(", ")}`}</span>
+                                <span className="block text-sm text-white/70">{formatTime(entry.start)} – {formatTime(entry.start + entry.length)}{entry.room && ` · ${entry.room}`}{entry.levels.length > 0 && ` · ${entry.levels.join(", ")}`}</span>
                               </li>
                             ))}
                           </ul>

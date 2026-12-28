@@ -11,7 +11,7 @@ export const COPY = {
   noEvent: { page: "Home", label: "Shown when there's no upcoming event", long: true, text: "Next stop coming soon. Join the list and you'll hear about it first." },
   staffIntro: { page: "Staff", label: "Intro", long: true, text: "Learn from industry professionals who are passionate about sharing their expertise and helping you achieve your dance goals." },
   staffNote: { page: "Staff", label: "Note at the bottom", long: false, text: "More Team Members Coming Soon" },
-  dropboxIntro: { page: "Media", label: "Intro under Find Your Media", long: false, text: "Were you at one of our events? Search by studio or date to view all the media from your day." },
+  dropboxIntro: { page: "Media", label: "Intro under Find Your Media", long: false, text: "Were you at one of our events? Search by title or date to view all the media from your experience." },
   mediaNote: { page: "Media", label: "Line above the button at the bottom", long: false, text: "Bring the Take 2 experience to your dancers." },
   coursesIntro: { page: "Build Your Experience", label: "Intro", long: true, text: "Explore the Take 2 curriculum, find classes for your level, and shape a focused week of training that is entirely your own." },
   coursesNote: { page: "Build Your Experience", label: "Note under the schedule", long: true, text: "All times, levels, and details here are just a starting point — we'd love to chat and shape them together with you." },
