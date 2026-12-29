@@ -29,6 +29,8 @@ say, and see who has been in touch.
   remove themselves, so there is always an owner. `firestore.rules` enforces all of this.
 - Metrics are daily totals the site adds up itself. Nothing about a visitor is stored, and the team's own browsers are
   not counted.
+- Staff are founders, team or assistants. The two founders can be edited but not added or removed. Assistants show as small
+  portrait cards below the team, with a description of up to 160 characters and no title.
 - Headshots are shrunk in the browser and kept in the database, which avoids needing file storage.
 - Photos & Videos saves the arrangement of the Media page to `site/media`: events, their order, YouTube videos, and which of
   the photos already on the site go where. Until it is first saved, the page uses `src/lib/mediaEvents.ts`. Photos taken out

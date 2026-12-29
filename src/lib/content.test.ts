@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   arrangeCourses, BLANK_GENERAL, changedFields, cleanCategory, cleanCourse, cleanGeneral, cleanInstagram, cleanStaff, diffRecords, eventLabels, freeColor, grouped, isEventField, isEventUpcoming, isNoticeOn, listCategories, recentDays,
-  moveWithinGroup, newYorkDay, newYorkTime, richParagraphs, type General,
+  moveWithinGroup, newYorkDay, newYorkTime, richParagraphs, staffIn, type General, type StaffMember,
 } from "./content.ts";
 
 const general: General = {
@@ -142,4 +142,23 @@ test("saving settings only writes what changed, so an older page can't undo some
 test("the next event's fields are told apart from the other settings", () => {
   assert.deepEqual((Object.keys(BLANK_GENERAL) as (keyof General)[]).filter(isEventField),
     ["showEvent", "eventName", "eventStreet", "eventCity", "eventDate", "eventStart", "eventEnd"]);
+});
+
+test("assistants get a short one-paragraph description and no title of their own", () => {
+  const assistant = { name: "Sam Lee", section: "assistants" as const, title: "", instagram: "samlee", bio: "Loves jazz.\n\nTeaches  kids. ", photo: "" };
+  const { value, errors } = cleanStaff(assistant);
+  assert.deepEqual(errors, {});
+  assert.equal(value.title, "Assistant");
+  assert.equal(value.bio, "Loves jazz. Teaches kids.");
+  assert.equal(value.instagram, "@samlee");
+  assert.equal(cleanStaff({ ...assistant, bio: "x".repeat(160) }).errors.bio, undefined);
+  assert.ok(cleanStaff({ ...assistant, bio: "x".repeat(161) }).errors.bio);
+  assert.equal(cleanStaff({ ...assistant, section: "team", title: "Mentor", bio: "x".repeat(161) }).errors.bio, undefined);
+});
+
+test("everyone shows in exactly one section", () => {
+  const people = ["founders", "team", "assistants", "something old"].map((section) => ({ id: section, section })) as StaffMember[];
+  assert.deepEqual(staffIn(people, "founders").map(({ id }) => id), ["founders"]);
+  assert.deepEqual(staffIn(people, "team").map(({ id }) => id), ["team", "something old"]);
+  assert.deepEqual(staffIn(people, "assistants").map(({ id }) => id), ["assistants"]);
 });

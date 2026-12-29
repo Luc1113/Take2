@@ -3,7 +3,7 @@
 export type Level = "Beginner" | "Intermediate" | "Advanced" | "Open";
 export const ALL_LEVELS: Level[] = ["Beginner", "Intermediate", "Advanced", "Open"];
 
-export type StaffSection = "founders" | "team";
+export type StaffSection = "founders" | "team" | "assistants";
 export type StaffInput = { name: string; section: StaffSection; title: string; instagram: string; bio: string; photo: string };
 export type StaffMember = StaffInput & { id: string; order: number };
 
@@ -59,10 +59,17 @@ export function cleanLink(raw: string) {
 }
 const isLink = (link: string) => !link || /^\/(?!\/)\S*$/.test(link) || (/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(link) && !/\s/.test(link));
 
+/** Anyone who isn't a founder or an assistant is on the team. */
+export const staffIn = (people: StaffMember[], section: StaffSection) =>
+  people.filter((person) => (person.section === "founders" || person.section === "assistants" ? person.section : "team") === section);
+
+export const ASSISTANT_BIO_LIMIT = 160;
+
 export function cleanStaff(input: StaffInput): Cleaned<StaffInput> {
+  const isAssistant = input.section === "assistants";
   const value = {
-    ...input, name: squeeze(input.name), title: squeeze(input.title),
-    instagram: cleanInstagram(input.instagram), bio: tidyLong(input.bio),
+    ...input, name: squeeze(input.name), title: isAssistant ? "Assistant" : squeeze(input.title),
+    instagram: cleanInstagram(input.instagram), bio: isAssistant ? squeeze(input.bio) : tidyLong(input.bio),
   };
   const errors: Errors<StaffInput> = {};
   if (!value.name) errors.name = "Enter a name.";
@@ -70,7 +77,8 @@ export function cleanStaff(input: StaffInput): Cleaned<StaffInput> {
   if (!value.title) errors.title = "Enter a title, like Mentor.";
   else if (value.title.length > 60) errors.title = "Keep the title under 60 characters.";
   if (!isInstagram(value.instagram)) errors.instagram = "Enter an Instagram handle, like @take2company.";
-  if (value.bio.length > 6000) errors.bio = "Keep the bio under 6,000 characters.";
+  if (isAssistant && value.bio.length > ASSISTANT_BIO_LIMIT) errors.bio = `That's ${value.bio.length} characters. Keep it to ${ASSISTANT_BIO_LIMIT}, about one or two sentences.`;
+  else if (value.bio.length > 6000) errors.bio = "Keep the bio under 6,000 characters.";
   return { value, errors };
 }
 

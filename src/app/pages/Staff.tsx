@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { Instagram } from "lucide-react";
 import { ImageWithFallback } from "../components/figma/ImageWithFallback";
 import { Rich } from "../components/Rich";
-import { instagramUrl, type StaffMember } from "../../lib/content";
+import { instagramUrl, staffIn, type StaffMember } from "../../lib/content";
 import { useCopy, useStaff } from "../../lib/useContent";
 
 const IN_VIEW: { once: true; margin: string } = {
@@ -180,11 +180,44 @@ const TeamMemberCard = memo(function TeamMemberCard({
 
 TeamMemberCard.displayName = "TeamMemberCard";
 
+function AssistantCard({ assistant, index }: { assistant: StaffMember; index: number }) {
+  return (
+    <motion.li
+      initial={{ opacity: 0, y: 30 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ delay: (index % 5) * 0.08, duration: 0.5 }}
+      className="flex w-[calc(50%-0.5rem)] flex-col border border-white/15 bg-[#0a0a0a] sm:w-52"
+    >
+      <div className="relative aspect-[3/4] overflow-hidden">
+        <Headshot person={assistant} />
+        <div className="absolute right-0 top-0 h-full w-1 bg-red-600" />
+      </div>
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
+        <h3 className="break-words font-['Bebas_Neue'] text-2xl leading-none tracking-wider text-white">{assistant.name}</h3>
+        <div className="mt-2"><Rich text={assistant.bio} className="break-words text-sm leading-relaxed text-white/75" /></div>
+        {assistant.instagram && (
+          <a
+            href={instagramUrl(assistant.instagram)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="-mb-2 mt-auto flex min-h-11 items-center gap-1.5 pt-1 font-['Oswald'] text-sm tracking-wide text-white/90 transition-colors hover:text-red-500"
+          >
+            <Instagram className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{assistant.instagram}</span>
+          </a>
+        )}
+      </div>
+    </motion.li>
+  );
+}
+
 export function Staff() {
   const copy = useCopy();
   const { data: staff, failed, retry } = useStaff();
-  const founders = staff?.filter((person) => person.section === "founders") ?? [];
-  const team = staff?.filter((person) => person.section !== "founders") ?? [];
+  const founders = staffIn(staff ?? [], "founders");
+  const team = staffIn(staff ?? [], "team");
+  const assistants = staffIn(staff ?? [], "assistants");
 
   return (
     <div className="min-h-screen bg-black">
@@ -250,6 +283,17 @@ export function Staff() {
             {team.map((member, index) => (
               <TeamMemberCard key={member.id} member={member} index={index} />
             ))}
+          </div>
+        </section>
+      )}
+
+      {assistants.length > 0 && (
+        <section className="py-12 px-6 border-t border-white/10">
+          <div className="max-w-7xl mx-auto">
+            <h2 className="mb-8 text-center font-['Bebas_Neue'] text-4xl tracking-wider text-white">Assistants</h2>
+            <ul className="flex flex-wrap justify-center gap-4 sm:gap-6">
+              {assistants.map((assistant, index) => <AssistantCard key={assistant.id} assistant={assistant} index={index} />)}
+            </ul>
           </div>
         </section>
       )}
