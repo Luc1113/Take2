@@ -99,8 +99,8 @@ export function cleanCourse(input: CourseInput): Cleaned<CourseInput> {
   return { value, errors };
 }
 
-/** The next event has its own page in the admin, but is saved with the other settings. */
-export const isEventField = (key: keyof General) => key === "showEvent" || key.startsWith("event");
+/** The next event and the announcement have their own page in the admin, but are saved with the other settings. */
+export const isEventField = (key: keyof General) => key === "showEvent" || key === "showNotice" || key.startsWith("event") || key.startsWith("notice");
 
 export const changedFields = <T extends object>(before: T, after: T) =>
   Object.fromEntries(Object.entries(after).filter(([key, value]) => value !== before[key as keyof T])) as Partial<T>;

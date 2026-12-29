@@ -139,9 +139,9 @@ test("saving settings only writes what changed, so an older page can't undo some
   assert.deepEqual(changedFields(general, { ...general }), {});
 });
 
-test("the next event's fields are told apart from the other settings", () => {
+test("the event and announcement fields are told apart from the other settings", () => {
   assert.deepEqual((Object.keys(BLANK_GENERAL) as (keyof General)[]).filter(isEventField),
-    ["showEvent", "eventName", "eventStreet", "eventCity", "eventDate", "eventStart", "eventEnd"]);
+    ["showNotice", "noticeText", "noticeLink", "noticeUntil", "showEvent", "eventName", "eventStreet", "eventCity", "eventDate", "eventStart", "eventEnd"]);
 });
 
 test("assistants get a short one-paragraph description and no title of their own", () => {

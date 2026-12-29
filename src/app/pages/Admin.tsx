@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { BarChart3, BookOpen, CalendarCheck, FolderOpen, Images, LayoutDashboard, Mail, MapPin, Menu, Settings, Star, Type, UserCog, Users, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, CalendarCheck, FolderOpen, Images, LayoutDashboard, Mail, Megaphone, Menu, Settings, Star, Type, UserCog, Users, X, type LucideIcon } from "lucide-react";
 import logo from "../../assets/logo.webp";
 import { signIn, signOutAdmin, watchAdmin, type AdminState, type AdminUser } from "../../lib/adminApi";
 import { arrangeMenu } from "../../lib/menu";
@@ -10,14 +10,14 @@ import { CoursesTab } from "../admin/CoursesTab";
 import { DashboardTab } from "../admin/DashboardTab";
 import { UnsavedContext } from "../admin/draft";
 import { DropboxTab } from "../admin/DropboxTab";
+import { EventsTab } from "../admin/EventsTab";
 import { FavoritesTab, useFavorites, type Favorites } from "../admin/FavoritesTab";
 import { GeneralTab } from "../admin/GeneralTab";
 import { MailingListTab } from "../admin/MailingListTab";
 import { MediaTab } from "../admin/MediaTab";
 import { MetricsTab } from "../admin/MetricsTab";
-import { NextEventTab } from "../admin/NextEventTab";
 import { useOutreach, type Outreach } from "../admin/outreach";
-import { AlsoHere, SameTabContext, usePresence } from "../admin/presence";
+import { AlsoHere, SameTabContext, useOtherTabs, usePresence } from "../admin/presence";
 import { SchedulesTab } from "../admin/SchedulesTab";
 import { StaffTab } from "../admin/StaffTab";
 import { Avatar, quietButton, UnsavedDialog } from "../admin/ui";
@@ -42,7 +42,7 @@ const GROUPS: Group[] = [
     { id: "dropbox", label: "Dropbox", icon: FolderOpen, render: () => <DropboxTab /> },
   ] },
   { name: "Website", tabs: [
-    { id: "next-event", label: "Where Are We Next?", icon: MapPin, render: () => <NextEventTab /> },
+    { id: "events", label: "Events and Announcements", icon: Megaphone, render: () => <EventsTab /> },
     { id: "staff", label: "Staff", icon: Users, render: () => <StaffTab /> },
     { id: "courses", label: "Courses", icon: BookOpen, render: () => <CoursesTab /> },
     { id: "copy", label: "Copy", icon: Type, render: () => <CopyTab /> },
@@ -128,7 +128,8 @@ function Workspace({ me }: { me: AdminUser }) {
   const tabs = groups.flatMap((group) => group.tabs);
   const current = tabs.find((tab) => `#${tab.id}` === hash) ?? tabs[0];
   const choices = groups.slice(1).map((group) => ({ ...group, tabs: group.tabs.filter((tab) => tab.id !== EDIT_FAVORITES) }));
-  const others = usePresence(me, current.id, unsaved);
+  const { others, isElsewhere } = usePresence(me, current.id, unsaved);
+  const hasOtherTabs = useOtherTabs();
   const onSameTab = others.filter(({ tab }) => tab === current.id).map(({ name }) => name);
   const waiting = outreach.data?.schedules.filter((item) => item.status === "new").length ?? 0;
 
@@ -152,7 +153,7 @@ function Workspace({ me }: { me: AdminUser }) {
               <button type="button" onClick={() => (unsaved.current ? setIsLeaving(true) : void signOutAdmin())} className={`${quietButton} shrink-0`}>Sign out</button>
             </div>
           </header>
-          <AlsoHere others={others} labelOf={(id) => GROUPS.flatMap((group) => group.tabs).find((tab) => tab.id === id)?.label} />
+          <AlsoHere others={others} hasOtherSessions={hasOtherTabs || isElsewhere} labelOf={(id) => GROUPS.flatMap((group) => group.tabs).find((tab) => tab.id === id)?.label} />
         </div>
         <nav aria-label="Admin" className={`${isMenuOpen ? "block" : "hidden"} border-b border-white/15 bg-[#0a0a0a] py-3 md:block md:border-b-0 md:border-r md:py-4`}>
           <div className="md:sticky md:top-5 md:max-h-[calc(100dvh-2.5rem)] md:overflow-y-auto">

@@ -34,7 +34,7 @@ export function DashboardTab({ outreach, name }: { outreach: Outreach; name: str
         <p className="mt-4 border border-white/15 px-4 py-3.5">
           <span className="text-white/70">Next event: </span>
           {upcoming ? `${general.eventName}, ${eventLabels(general).date}, ${eventLabels(general).time}` : "none showing on the homepage"}.{" "}
-          <Link to="#next-event" className="text-red-400 underline underline-offset-4">Change it</Link>
+          <Link to="#events" className="text-red-400 underline underline-offset-4">Change it</Link>
         </p>
         <div className="mt-8 grid gap-8 lg:grid-cols-2">
           <Recent title="Latest schedules" to="#schedules" empty="No schedules yet. They'll show up here when someone sends one from Build Your Experience."

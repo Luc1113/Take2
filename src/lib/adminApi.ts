@@ -93,14 +93,16 @@ export async function signOutAdmin() {
 
 export const saveFavorites = (email: string, favorites: string[]) => updateDoc(doc(db, "admins", email), { favorites });
 
-/** Notes that you're here and in which tab, and returns everyone who has done the same. */
-export async function checkIn({ email, name }: AdminUser, tab: string): Promise<Here[]> {
-  await setDoc(doc(db, "presence", email), { name: name.slice(0, 80), tab, seenAt: serverTimestamp() });
+const toHere = (email: string, data: Record<string, unknown>): Here =>
+  ({ email, name: text(data.name), tab: text(data.tab), browser: text(data.browser), seenAt: date(data.seenAt) ?? new Date(0) });
+
+/** Notes that you're here and in which tab. Returns everyone who has done the same, and what your own entry said before. */
+export async function checkIn({ email, name }: AdminUser, tab: string, browser: string): Promise<{ before: Here | null; list: Here[] }> {
+  const ref = doc(db, "presence", email);
+  const before = await getDoc(ref);
+  await setDoc(ref, { name: name.slice(0, 80), tab, browser, seenAt: serverTimestamp() });
   const { docs } = await getDocs(collection(db, "presence"));
-  return docs.map((item) => {
-    const data = item.data();
-    return { email: item.id, name: text(data.name), tab: text(data.tab), seenAt: date(data.seenAt) ?? new Date(0) };
-  });
+  return { before: before.exists() ? toHere(email, before.data()) : null, list: docs.map((item) => toHere(item.id, item.data())) };
 }
 
 // --- Content

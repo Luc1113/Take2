@@ -189,10 +189,11 @@ service cloud.firestore {
       allow delete: if isAdmin() && (email == myEmail() || isOwner());
       allow create, update: if isAdmin()
         && email == myEmail()
-        && request.resource.data.keys().hasOnly(['name', 'tab', 'seenAt'])
+        && request.resource.data.keys().hasOnly(['name', 'tab', 'browser', 'seenAt'])
         && request.resource.data.keys().hasAll(['name', 'tab', 'seenAt'])
         && isText(request.resource.data.name, 1, 80)
         && isText(request.resource.data.tab, 1, 40)
+        && isText(request.resource.data.get('browser', ''), 0, 40)
         && request.resource.data.seenAt == request.time;
     }
   }

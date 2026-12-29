@@ -10,7 +10,7 @@ type TextKey = { [K in keyof General]-?: General[K] extends string ? K : never }
 
 export const sectionHeading = "mb-4 border-b border-white/15 pb-2 text-xl font-medium";
 
-/** The next event and the other settings are saved together but edited on two pages. `isMine` picks the fields this page checks. */
+/** Events and announcements are saved with the other settings but edited on their own page. `isMine` picks the fields this page checks. */
 export function useGeneralForm(isMine: (key: keyof General) => boolean) {
   const [errors, setErrors] = useState<Errors<General>>({});
   const draft = useDraft(read, publishGeneral, (value) => {
