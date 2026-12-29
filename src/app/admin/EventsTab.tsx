@@ -47,12 +47,12 @@ export function EventsTab() {
                 <select {...props} value={linkChoice} disabled={!form.showNotice} onChange={(event) => { const isOther = event.target.value === OTHER_SITE; setIsOtherSite(isOther); set("noticeLink", isOther ? "" : event.target.value); }} className={inputStyle}>
                   <option value="">Nothing</option>
                   {PAGE_LINKS.map(({ path, label }) => <option key={path} value={path}>{label}</option>)}
-                  <option value={OTHER_SITE}>Another website...</option>
+                  <option value={OTHER_SITE}>External link...</option>
                 </select>
               )}</Field>
               {input("noticeUntil", "Last day to show it (optional)", "date")}
             </div>
-            {linkChoice === OTHER_SITE && input("noticeLink", "Web address", "url")}
+            {linkChoice === OTHER_SITE && input("noticeLink", "External link", "url", "Paste a web address, like https://example.com. It opens in a new tab.")}
           </div>
         </section>
       </div>
