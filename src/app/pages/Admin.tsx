@@ -1,42 +1,56 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { BarChart3, BookOpen, CalendarCheck, FolderOpen, Images, LayoutDashboard, Mail, Menu, Settings, Type, UserCog, Users, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, CalendarCheck, FolderOpen, Images, LayoutDashboard, Mail, MapPin, Menu, Settings, Star, Type, UserCog, Users, X, type LucideIcon } from "lucide-react";
 import logo from "../../assets/logo.webp";
 import { signIn, signOutAdmin, watchAdmin, type AdminState, type AdminUser } from "../../lib/adminApi";
+import { arrangeMenu } from "../../lib/menu";
 import { useSeo } from "../../seo/useSeo";
 import { CopyTab } from "../admin/CopyTab";
 import { CoursesTab } from "../admin/CoursesTab";
 import { DashboardTab } from "../admin/DashboardTab";
 import { UnsavedContext } from "../admin/draft";
 import { DropboxTab } from "../admin/DropboxTab";
+import { FavoritesTab, useFavorites, type Favorites } from "../admin/FavoritesTab";
 import { GeneralTab } from "../admin/GeneralTab";
 import { MailingListTab } from "../admin/MailingListTab";
 import { MediaTab } from "../admin/MediaTab";
 import { MetricsTab } from "../admin/MetricsTab";
+import { NextEventTab } from "../admin/NextEventTab";
 import { useOutreach, type Outreach } from "../admin/outreach";
+import { AlsoHere, SameTabContext, usePresence } from "../admin/presence";
 import { SchedulesTab } from "../admin/SchedulesTab";
 import { StaffTab } from "../admin/StaffTab";
 import { Avatar, quietButton, UnsavedDialog } from "../admin/ui";
 import { UsersTab } from "../admin/UsersTab";
 
-type Tab = { id: string; label: string; icon: LucideIcon; ownersOnly?: boolean; render: (props: { outreach: Outreach; me: AdminUser }) => ReactNode };
-const GROUPS: { name?: string; tabs: Tab[] }[] = [
-  { tabs: [{ id: "dashboard", label: "Dashboard", icon: LayoutDashboard, render: ({ outreach, me }) => <DashboardTab outreach={outreach} name={me.name} /> }] },
-  { name: "Content", tabs: [
-    { id: "staff", label: "Staff", icon: Users, render: () => <StaffTab /> },
-    { id: "media", label: "Photos & Videos", icon: Images, render: () => <MediaTab /> },
-    { id: "dropbox", label: "Dropbox", icon: FolderOpen, render: () => <DropboxTab /> },
-    { id: "copy", label: "Copy", icon: Type, render: () => <CopyTab /> },
-    { id: "courses", label: "Courses", icon: BookOpen, render: () => <CoursesTab /> },
+type TabProps = { outreach: Outreach; me: AdminUser; favorites: Favorites; groups: Group[] };
+type Tab = { id: string; label: string; icon: LucideIcon; ownersOnly?: boolean; render: (props: TabProps) => ReactNode };
+type Group = { name: string; tabs: Tab[] };
+const EDIT_FAVORITES = "favorites";
+// Dashboard is always the first favorite. Everyone adds their own after it.
+const GROUPS: Group[] = [
+  { name: "Favorites", tabs: [
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, render: ({ outreach, me }) => <DashboardTab outreach={outreach} name={me.name} /> },
   ] },
   { name: "Outreach", tabs: [
-    { id: "metrics", label: "Metrics", icon: BarChart3, render: ({ outreach }) => <MetricsTab outreach={outreach} /> },
-    { id: "mailing-list", label: "Mailing List", icon: Mail, render: ({ outreach }) => <MailingListTab outreach={outreach} /> },
     { id: "schedules", label: "Submitted Schedules", icon: CalendarCheck, render: ({ outreach }) => <SchedulesTab outreach={outreach} /> },
+    { id: "mailing-list", label: "Mailing List", icon: Mail, render: ({ outreach }) => <MailingListTab outreach={outreach} /> },
+    { id: "metrics", label: "Metrics", icon: BarChart3, render: ({ outreach }) => <MetricsTab outreach={outreach} /> },
+  ] },
+  { name: "Media", tabs: [
+    { id: "media", label: "Photos & Videos", icon: Images, render: () => <MediaTab /> },
+    { id: "dropbox", label: "Dropbox", icon: FolderOpen, render: () => <DropboxTab /> },
+  ] },
+  { name: "Website", tabs: [
+    { id: "next-event", label: "Where Are We Next?", icon: MapPin, render: () => <NextEventTab /> },
+    { id: "staff", label: "Staff", icon: Users, render: () => <StaffTab /> },
+    { id: "courses", label: "Courses", icon: BookOpen, render: () => <CoursesTab /> },
+    { id: "copy", label: "Copy", icon: Type, render: () => <CopyTab /> },
   ] },
   { name: "Settings", tabs: [
     { id: "general", label: "General", icon: Settings, render: ({ outreach, me }) => <GeneralTab outreach={outreach} isOwner={me.role === "owner"} /> },
     { id: "users", label: "Users", icon: UserCog, ownersOnly: true, render: ({ me }) => <UsersTab myEmail={me.email} /> },
+    { id: EDIT_FAVORITES, label: "Edit Favorites", icon: Star, render: ({ favorites, groups }) => <FavoritesTab favorites={favorites} groups={groups} /> },
   ] },
 ];
 
@@ -109,9 +123,13 @@ function Workspace({ me }: { me: AdminUser }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const unsaved = useRef(false);
-  const canSee = (tab: Tab) => !tab.ownersOnly || me.role === "owner";
-  const tabs = GROUPS.flatMap((group) => group.tabs).filter(canSee);
+  const favorites = useFavorites(me);
+  const groups = GROUPS.map((group) => ({ ...group, tabs: group.tabs.filter((tab) => !tab.ownersOnly || me.role === "owner") }));
+  const tabs = groups.flatMap((group) => group.tabs);
   const current = tabs.find((tab) => `#${tab.id}` === hash) ?? tabs[0];
+  const choices = groups.slice(1).map((group) => ({ ...group, tabs: group.tabs.filter((tab) => tab.id !== EDIT_FAVORITES) }));
+  const others = usePresence(me, current.id, unsaved);
+  const onSameTab = others.filter(({ tab }) => tab === current.id).map(({ name }) => name);
   const waiting = outreach.data?.schedules.filter((item) => item.status === "new").length ?? 0;
 
   useEffect(() => { window.scrollTo(0, 0); setIsMenuOpen(false); }, [current.id]);
@@ -119,27 +137,30 @@ function Workspace({ me }: { me: AdminUser }) {
   return (
     <UnsavedContext.Provider value={unsaved}>
       <div className="min-h-screen bg-black font-['Work_Sans'] text-white [color-scheme:dark] md:grid md:grid-cols-[248px_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
-        <header className="flex items-center justify-between gap-4 border-b border-white/15 px-4 py-2.5 sm:px-6 md:col-span-2">
-          <div className="flex items-center gap-2">
-            <button type="button" aria-label="Menu" aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)} className="grid h-11 w-11 place-items-center border border-white/20 md:hidden">{isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
-            <Link to="/"><img src={logo} alt="Take 2 home" className="h-11 w-[5.5rem] object-cover" /></Link>
-          </div>
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <div className="hidden min-w-0 text-right sm:block">
-              <p className="truncate font-medium">{me.name}</p>
-              <p className="truncate text-sm text-white/70">{me.email} · {me.role === "owner" ? "Owner" : "Editor"}</p>
+        <div className="min-w-0 md:col-span-2">
+          <header className="flex items-center justify-between gap-4 border-b border-white/15 px-4 py-2.5 sm:px-6">
+            <div className="flex items-center gap-2">
+              <button type="button" aria-label="Menu" aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)} className="grid h-11 w-11 place-items-center border border-white/20 md:hidden">{isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
+              <Link to="/"><img src={logo} alt="Take 2 home" className="h-11 w-[5.5rem] object-cover" /></Link>
             </div>
-            <Avatar name={me.name} photo={me.photo || me.googlePhoto} className="h-10 w-10" />
-            <button type="button" onClick={() => (unsaved.current ? setIsLeaving(true) : void signOutAdmin())} className={`${quietButton} shrink-0`}>Sign out</button>
-          </div>
-        </header>
-        <nav aria-label="Admin" className={`${isMenuOpen ? "block" : "hidden"} border-b border-white/15 bg-[#0a0a0a] py-3 md:block md:border-b-0 md:border-r md:py-5`}>
-          <div className="md:sticky md:top-5">
-            {GROUPS.map((group, index) => (
-              <div key={group.name ?? "main"} className={index ? "mt-5" : ""}>
-                {group.name && <p className="px-4 pb-1.5 text-sm font-medium text-white/60 sm:px-6">{group.name}</p>}
-                {group.tabs.filter(canSee).map((tab) => (
-                  <Link key={tab.id} to={`#${tab.id}`} aria-current={tab === current ? "page" : undefined} className={`flex items-center gap-3 px-4 py-2.5 transition-colors sm:px-6 ${tab === current ? "bg-white/10 font-medium text-white" : "text-white/75 hover:bg-white/5 hover:text-white"}`}>
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <div className="hidden min-w-0 text-right sm:block">
+                <p className="truncate font-medium">{me.name}</p>
+                <p className="truncate text-sm text-white/70">{me.email} · {me.role === "owner" ? "Owner" : "Editor"}</p>
+              </div>
+              <Avatar name={me.name} photo={me.photo || me.googlePhoto} className="h-10 w-10" />
+              <button type="button" onClick={() => (unsaved.current ? setIsLeaving(true) : void signOutAdmin())} className={`${quietButton} shrink-0`}>Sign out</button>
+            </div>
+          </header>
+          <AlsoHere others={others} labelOf={(id) => GROUPS.flatMap((group) => group.tabs).find((tab) => tab.id === id)?.label} />
+        </div>
+        <nav aria-label="Admin" className={`${isMenuOpen ? "block" : "hidden"} border-b border-white/15 bg-[#0a0a0a] py-3 md:block md:border-b-0 md:border-r md:py-4`}>
+          <div className="md:sticky md:top-5 md:max-h-[calc(100dvh-2.5rem)] md:overflow-y-auto">
+            {arrangeMenu(groups, favorites.ids).map((group, index) => (
+              <div key={group.name} className={index ? "mt-5 md:mt-3" : ""}>
+                <p className="px-4 pb-1.5 text-sm font-medium text-white/60 sm:px-6">{group.name}</p>
+                {group.tabs.map((tab) => (
+                  <Link key={tab.id} to={`#${tab.id}`} aria-current={tab === current ? "page" : undefined} className={`flex items-center gap-3 px-4 py-2.5 transition-colors sm:px-6 md:py-1.5 ${tab === current ? "bg-white/10 font-medium text-white" : "text-white/75 hover:bg-white/5 hover:text-white"}`}>
                     <tab.icon className={`h-5 w-5 shrink-0 ${tab === current ? "text-red-500" : ""}`} />
                     {tab.label}
                     {tab.id === "schedules" && waiting > 0 && <span className="ml-auto min-w-6 rounded-full bg-red-600 px-1.5 text-center text-sm font-medium leading-6 text-white">{waiting}<span className="sr-only"> new</span></span>}
@@ -149,7 +170,7 @@ function Workspace({ me }: { me: AdminUser }) {
             ))}
           </div>
         </nav>
-        <main key={current.id} className="min-w-0 px-4 py-6 sm:px-6 md:p-8">{current.render({ outreach, me })}</main>
+        <main key={current.id} className="min-w-0 px-4 py-6 sm:px-6 md:p-8"><SameTabContext.Provider value={onSameTab}>{current.render({ outreach, me, favorites, groups: choices })}</SameTabContext.Provider></main>
       </div>
       {isLeaving && <UnsavedDialog onResume={() => setIsLeaving(false)} onCancel={() => { setIsLeaving(false); void signOutAdmin(); }} />}
     </UnsavedContext.Provider>

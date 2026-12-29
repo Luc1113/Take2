@@ -46,6 +46,22 @@ export function cleanSignup(input: SignupInput): { value: SignupInput; errors: S
   return { value, errors };
 }
 
+/** What's saved and shown for a name nobody gave. */
+export const NO_NAME = "-";
+export const givenName = (name: string) => (squeeze(name) === NO_NAME ? "" : name);
+export const fullName = ({ firstName, lastName }: Pick<Signup, "firstName" | "lastName">) => [firstName, lastName].filter(givenName).join(" ") || NO_NAME;
+
+export const sameEmail = (signups: Signup[], email: string) => signups.filter((item) => item.email.toLowerCase() === email.trim().toLowerCase());
+
+/** Checks an edit made in the admin, where only the email is needed. `others` is everyone else on the list. */
+export function cleanSignupEdit(input: SignupInput, others: Signup[]): { value: SignupInput; errors: SignupErrors } {
+  const { value, errors } = cleanSignup({
+    firstName: squeeze(input.firstName) || NO_NAME, lastName: squeeze(input.lastName) || NO_NAME, email: input.email, phone: givenName(input.phone),
+  });
+  if (!errors.email && sameEmail(others, value.email).length) errors.email = "That email is already on the list.";
+  return { value, errors };
+}
+
 /** One signup per email address, newest first. */
 export function latestByEmail(signups: Signup[]): Signup[] {
   const seen = new Set<string>();
@@ -69,7 +85,7 @@ const joined = (date: Date) =>
   date.toLocaleString("sv-SE", { timeZone: "America/New_York", dateStyle: "short", timeStyle: "short" });
 
 export function signupsToCsv(signups: Signup[]): string {
-  const rows = signups.map((item) => [item.firstName, item.lastName, item.email, item.phone, joined(item.createdAt)]);
+  const rows = signups.map((item) => [givenName(item.firstName), givenName(item.lastName), item.email, item.phone, joined(item.createdAt)]);
   // The leading mark tells Excel the file is UTF-8, so accented names survive.
   return `\uFEFF${[["First name", "Last name", "Email", "Phone", "Joined"], ...rows].map((row) => `${row.map(csvCell).join(",")}\r\n`).join("")}`;
 }

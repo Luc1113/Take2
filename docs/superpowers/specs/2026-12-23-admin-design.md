@@ -9,11 +9,13 @@ say, and see who has been in touch.
 
 ## Structure
 
-- **Dashboard:** new schedules, mailing list size, recent visits, next event, latest activity.
-- **Content:** Staff, Photos & Videos (uploads coming soon), Dropbox, Copy, Courses.
-- **Outreach:** Metrics, Mailing List, Submitted Schedules.
-- **Settings:** General (next event, announcement bar, form switches, contact details, and a danger zone for owners), Users
-  (owners only).
+- **Favorites:** Dashboard (new schedules, mailing list size, recent visits, next event, latest activity), then whichever
+  tabs the person picked.
+- **Outreach:** Submitted Schedules, Mailing List, Metrics.
+- **Media:** Photos & Videos (uploads coming soon), Dropbox.
+- **Website:** Where Are We Next? (the next event), Staff, Courses, Copy.
+- **Settings:** General (announcement bar, form switches, contact details, and a danger zone for owners), Users
+  (owners only), Edit Favorites.
 
 ## Decisions
 
@@ -38,6 +40,15 @@ say, and see who has been in touch.
   Firestore can't slow down guessing, so codes are at least 6 characters and the admin suggests random ones.
 - Build Your Experience can hold up to 4 rooms. Each day splits into a column per room, and a room can't be booked twice at once.
   Plans store the room's name with each class and break, and leave it empty when there's only one room.
+- People on the mailing list can be edited. A missing name is saved and shown as "-", and left empty in the CSV.
+- The next event has its own page but is saved in `site/general` with the other settings. Both pages save only the fields
+  that changed, so an older page can't undo the other's edits.
+- Favorites belong to each person and are saved on their entry in `admins`. A favorite moves out of its group, so each tab
+  shows once. Dashboard is always the first one.
+- When someone else has the admin open, a strip under the header says who and where, and pages with a Submit button warn if
+  you're both on the same one. Each browser notes the time in `presence` once a minute and on every tab change. A page left
+  in the background stops, unless it holds unsaved edits, and someone not heard from for two and a half minutes is gone.
+  Once a minute keeps it well inside Firebase's free daily reads, which the public site shares.
 - Submitted schedules open on the same week calendar they were built on, with a list as the other view. Phones start on the
   list.
 - Danger zone actions happen straight away. Taking the site offline is saved apart from the other settings, so an open

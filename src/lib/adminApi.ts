@@ -2,17 +2,18 @@ import { connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, s
 import {
   collection, deleteDoc, doc, documentId, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch,
 } from "firebase/firestore/lite";
-import { diffRecords, type General } from "./content";
+import { changedFields, diffRecords, type General } from "./content";
 import { codeKey, joinCodes, newestFirst, oldCodeKeys, toListed, type DropboxEvent, type ListedEvent } from "./dropbox";
 import { app, db } from "./firebase";
 import { EMULATOR } from "./firestoreRest";
 import { ADMIN_BROWSER } from "./metrics";
+import type { Here } from "./presence";
 import { readItems, STATUSES, type Status, type Submission } from "./schedule";
-import type { Signup } from "./signups";
+import type { Signup, SignupInput } from "./signups";
 
 export type Role = "owner" | "editor";
 export type AdminInput = { email: string; name: string; role: Role; active: boolean; photo: string };
-export type AdminUser = AdminInput & { googlePhoto: string; createdAt: Date | null; lastSignInAt: Date | null };
+export type AdminUser = AdminInput & { googlePhoto: string; favorites: string[]; createdAt: Date | null; lastSignInAt: Date | null };
 export type AdminState =
   | { status: "checking" }
   | { status: "signedOut" }
@@ -29,7 +30,8 @@ const emailOf = (user: User) => (user.email ?? "none").toLowerCase();
 
 const toAdmin = (email: string, data: Record<string, unknown>): AdminUser => ({
   email, name: text(data.name) || email, role: data.role === "owner" ? "owner" : "editor", active: data.active === true,
-  photo: text(data.photo), googlePhoto: text(data.googlePhoto), createdAt: date(data.createdAt), lastSignInAt: date(data.lastSignInAt),
+  photo: text(data.photo), googlePhoto: text(data.googlePhoto),
+  favorites: Array.isArray(data.favorites) ? data.favorites.filter((id) => typeof id === "string") : [], createdAt: date(data.createdAt), lastSignInAt: date(data.lastSignInAt),
 });
 
 export function watchAdmin(onChange: (state: AdminState) => void) {
@@ -78,7 +80,28 @@ export async function signIn(): Promise<string | null> {
     return SIGN_IN_ERRORS[code] ?? "Sign-in didn't work. Please try again.";
   }
 }
-export const signOutAdmin = () => signOut(auth);
+export async function signOutAdmin() {
+  if (auth.currentUser) {
+    // Tells the others you've left. A slow connection shouldn't hold up signing out, and they'd stop seeing you soon anyway.
+    const leaving = deleteDoc(doc(db, "presence", emailOf(auth.currentUser))).catch(() => {});
+    await Promise.race([leaving, new Promise((resolve) => setTimeout(resolve, 1500))]);
+  }
+  await signOut(auth);
+}
+
+// --- Your own menu, and who else is here
+
+export const saveFavorites = (email: string, favorites: string[]) => updateDoc(doc(db, "admins", email), { favorites });
+
+/** Notes that you're here and in which tab, and returns everyone who has done the same. */
+export async function checkIn({ email, name }: AdminUser, tab: string): Promise<Here[]> {
+  await setDoc(doc(db, "presence", email), { name: name.slice(0, 80), tab, seenAt: serverTimestamp() });
+  const { docs } = await getDocs(collection(db, "presence"));
+  return docs.map((item) => {
+    const data = item.data();
+    return { email: item.id, name: text(data.name), tab: text(data.tab), seenAt: date(data.seenAt) ?? new Date(0) };
+  });
+}
 
 // --- Content
 
@@ -93,8 +116,8 @@ export async function publishRecords<T extends { id: string }>(
   await batch.commit();
 }
 export const publishSite = (id: "copy" | "media", data: Record<string, unknown>) => setDoc(doc(db, "site", id), data);
-/** Leaves `offline` alone, so saving settings can't bring the site back or take it down. */
-export const publishGeneral = ({ offline: _, ...data }: General) => setDoc(doc(db, "site", "general"), data, { merge: true });
+/** Saves only what changed, so a page opened earlier can't undo a newer event, or bring the site back online. */
+export const publishGeneral = (before: General, after: General) => setDoc(doc(db, "site", "general"), changedFields(before, after), { merge: true });
 
 /** Every Dropbox event, with the links and codes visitors can't see. */
 export async function listDropbox(): Promise<DropboxEvent[]> {
@@ -135,6 +158,14 @@ export async function listSignups(): Promise<Signup[]> {
 }
 export const removeSignups = async (ids: string[]) => { await Promise.all(ids.map((id) => deleteDoc(doc(db, "signups", id)))); };
 
+/** `olderIds` are earlier signups by the same person. They get the new email too, or they'd show up as someone else. */
+export async function saveSignup(id: string, value: SignupInput, olderIds: string[]) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, "signups", id), value);
+  for (const older of olderIds) batch.update(doc(db, "signups", older), { email: value.email });
+  await batch.commit();
+}
+
 export async function listSchedules(): Promise<Submission[]> {
   const { docs } = await getDocs(collection(db, "schedules"));
   return docs.map((item) => {
@@ -166,11 +197,19 @@ export async function saveAdmin({ email, ...input }: AdminInput, before: AdminUs
   const ref = doc(db, "admins", email);
   if (before?.email === email) return updateDoc(ref, input);
   const batch = writeBatch(db);
-  batch.set(ref, { ...input, createdAt: before?.createdAt ? Timestamp.fromDate(before.createdAt) : serverTimestamp() });
-  if (before) batch.delete(doc(db, "admins", before.email));
+  batch.set(ref, { ...input, favorites: before?.favorites ?? [], createdAt: before?.createdAt ? Timestamp.fromDate(before.createdAt) : serverTimestamp() });
+  if (before) {
+    batch.delete(doc(db, "admins", before.email));
+    batch.delete(doc(db, "presence", before.email));
+  }
   return batch.commit();
 }
-export const removeAdmin = (email: string) => deleteDoc(doc(db, "admins", email));
+export function removeAdmin(email: string) {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, "admins", email));
+  batch.delete(doc(db, "presence", email));
+  return batch.commit();
+}
 
 // --- Danger zone. The database only lets owners do these, apart from the first two deletes, which editors can do one at a time.
 

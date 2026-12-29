@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { eventLabels, isEventUpcoming, recentDays } from "../../lib/content";
 import { hoursLabel, trainingMinutes } from "../../lib/schedule";
-import { latestByEmail } from "../../lib/signups";
+import { fullName, latestByEmail } from "../../lib/signups";
 import { useGeneral } from "../../lib/useContent";
 import { shortDate, type Outreach } from "./outreach";
 import { Empty, PageTitle, Problem } from "./ui";
@@ -34,13 +34,13 @@ export function DashboardTab({ outreach, name }: { outreach: Outreach; name: str
         <p className="mt-4 border border-white/15 px-4 py-3.5">
           <span className="text-white/70">Next event: </span>
           {upcoming ? `${general.eventName}, ${eventLabels(general).date}, ${eventLabels(general).time}` : "none showing on the homepage"}.{" "}
-          <Link to="#general" className="text-red-400 underline underline-offset-4">Change it</Link>
+          <Link to="#next-event" className="text-red-400 underline underline-offset-4">Change it</Link>
         </p>
         <div className="mt-8 grid gap-8 lg:grid-cols-2">
           <Recent title="Latest schedules" to="#schedules" empty="No schedules yet. They'll show up here when someone sends one from Build Your Experience."
             rows={data.schedules.slice(0, 5).map((item) => ({ id: item.id, main: `${item.firstName} ${item.lastName}`, detail: [item.studio, hoursLabel(trainingMinutes(item.items))].filter(Boolean).join(" · "), date: item.createdAt }))} />
           <Recent title="Latest signups" to="#mailing-list" empty="No signups yet. They'll show up here as people join from the homepage."
-            rows={people.slice(0, 5).map((item) => ({ id: item.id, main: `${item.firstName} ${item.lastName}`, detail: item.email, date: item.createdAt }))} />
+            rows={people.slice(0, 5).map((item) => ({ id: item.id, main: fullName(item), detail: item.email, date: item.createdAt }))} />
         </div>
       </>}
     </>

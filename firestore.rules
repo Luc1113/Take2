@@ -34,10 +34,13 @@ service cloud.firestore {
       return isText(value, 0, 30) && value.matches('^[0-9+() .x-]*$');
     }
 
-    // Visitors can add a signup or a schedule. Only admins can read them.
+    // Visitors can add a signup or a schedule. Only admins can read them, or correct a signup.
     match /signups/{signup} {
-      allow create: if isValidSignup(request.resource.data);
+      allow create: if isValidSignup(request.resource.data) && request.resource.data.createdAt == request.time;
       allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && isValidSignup(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
 
       function isValidSignup(data) {
         return data.keys().hasOnly(['firstName', 'lastName', 'email', 'phone', 'createdAt'])
@@ -45,8 +48,7 @@ service cloud.firestore {
           && isText(data.firstName, 1, 80)
           && isText(data.lastName, 1, 80)
           && isEmail(data.email)
-          && isPhone(data.phone)
-          && data.createdAt == request.time;
+          && isPhone(data.phone);
       }
     }
 
@@ -160,17 +162,38 @@ service cloud.firestore {
           && email == myEmail()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSignInAt', 'googlePhoto'])
           && request.resource.data.lastSignInAt == request.time
-          && isText(request.resource.data.googlePhoto, 0, 500));
+          && isText(request.resource.data.googlePhoto, 0, 500))
+        || (isAdmin()
+          && email == myEmail()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['favorites'])
+          && isFavorites(request.resource.data.favorites));
       allow delete: if isOwner() && email != myEmail();
 
       function isValidAdmin(data) {
-        return data.keys().hasOnly(['name', 'role', 'active', 'photo', 'googlePhoto', 'createdAt', 'lastSignInAt'])
+        return data.keys().hasOnly(['name', 'role', 'active', 'photo', 'googlePhoto', 'favorites', 'createdAt', 'lastSignInAt'])
           && isText(data.name, 1, 80)
           && data.role in ['owner', 'editor']
           && data.active is bool
           && isText(data.get('photo', ''), 0, 60000)
+          && isFavorites(data.get('favorites', []))
           && data.createdAt is timestamp;
       }
+      function isFavorites(value) {
+        return value is list && value.size() <= 30;
+      }
+    }
+
+    // Who has the admin open, keyed by email. Each browser notes the time while it's in use.
+    match /presence/{email} {
+      allow read: if isAdmin();
+      allow delete: if isAdmin() && (email == myEmail() || isOwner());
+      allow create, update: if isAdmin()
+        && email == myEmail()
+        && request.resource.data.keys().hasOnly(['name', 'tab', 'seenAt'])
+        && request.resource.data.keys().hasAll(['name', 'tab', 'seenAt'])
+        && isText(request.resource.data.name, 1, 80)
+        && isText(request.resource.data.tab, 1, 40)
+        && request.resource.data.seenAt == request.time;
     }
   }
 }

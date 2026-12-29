@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  arrangeCourses, BLANK_GENERAL, cleanCategory, cleanCourse, cleanGeneral, cleanInstagram, cleanStaff, diffRecords, eventLabels, freeColor, grouped, isEventUpcoming, isNoticeOn, listCategories, recentDays,
+  arrangeCourses, BLANK_GENERAL, changedFields, cleanCategory, cleanCourse, cleanGeneral, cleanInstagram, cleanStaff, diffRecords, eventLabels, freeColor, grouped, isEventField, isEventUpcoming, isNoticeOn, listCategories, recentDays,
   moveWithinGroup, newYorkDay, newYorkTime, richParagraphs, type General,
 } from "./content.ts";
 
@@ -132,4 +132,14 @@ test("announcement links and social handles are checked", () => {
   assert.equal(check({ youtube: "https://www.youtube.com/@Take2Company/videos" }).value.youtube, "@Take2Company");
   assert.equal(check({ tiktok: "tiktok.com/@take2company?lang=en" }).value.tiktok, "@take2company");
   assert.ok(check({ youtube: "Take 2 Company" }).errors.youtube);
+});
+
+test("saving settings only writes what changed, so an older page can't undo someone else's edits", () => {
+  assert.deepEqual(changedFields(general, { ...general, phones: "(631) 555-0100", showEvent: false }), { phones: "(631) 555-0100", showEvent: false });
+  assert.deepEqual(changedFields(general, { ...general }), {});
+});
+
+test("the next event's fields are told apart from the other settings", () => {
+  assert.deepEqual((Object.keys(BLANK_GENERAL) as (keyof General)[]).filter(isEventField),
+    ["showEvent", "eventName", "eventStreet", "eventCity", "eventDate", "eventStart", "eventEnd"]);
 });

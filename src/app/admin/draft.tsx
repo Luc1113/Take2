@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useBlocker } from "react-router";
 import { ArrowLeft, Check, Eye, Monitor, Smartphone } from "lucide-react";
 import type { Draft } from "../../lib/preview";
+import { SameTabWarning } from "./presence";
 import { PageTitle, primaryButton, Problem, quietButton, UnsavedDialog } from "./ui";
 
 /** Lets the Sign out button know whether edits would be lost. */
@@ -96,6 +97,7 @@ export function DraftPage<T>({ title, note, draft, pages, toPreview, children }:
               <button type="button" onClick={draft.submit} disabled={!dirty || isSaving} className={primaryButton}>{isSaving ? "Submitting..." : "Submit changes"}</button>
             </div>
             {problem && <p role="alert" className="w-full text-red-400">{problem}</p>}
+            <SameTabWarning />
           </div>
           <div className="mt-6">{children}</div>
           {isPreviewing && (
