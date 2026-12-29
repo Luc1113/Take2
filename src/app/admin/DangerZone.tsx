@@ -90,7 +90,7 @@ export function DangerZone({ outreach }: { outreach: Outreach }) {
     <section aria-label="Danger zone" className="border border-red-600/60">
       <div className="border-b border-red-600/60 bg-red-600/10 px-4 py-3.5 sm:px-5">
         <h2 className="text-xl font-medium">Danger zone</h2>
-        <p className="mt-0.5 text-white/75">Only owners see this. These happen straight away, without Submit changes.</p>
+        <p className="mt-0.5 text-white/75">Only owners see this.</p>
       </div>
       <div className="divide-y divide-white/10">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 sm:flex-nowrap sm:px-5">
