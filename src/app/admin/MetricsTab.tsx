@@ -25,7 +25,7 @@ export function MetricsTab({ outreach }: { outreach: Outreach }) {
 
   return (
     <>
-      <PageTitle title="Metrics" note="A visit is one person on one day. Your team's own visits aren't counted.">
+      <PageTitle title="Metrics">
         <select aria-label="Time range" value={length} onChange={(event) => setLength(Number(event.target.value))} className={`${inputStyle} w-auto!`}>
           {[7, 30, DAYS_KEPT].map((count) => <option key={count} value={count}>Last {count} days</option>)}
         </select>
