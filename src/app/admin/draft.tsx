@@ -69,7 +69,7 @@ function UnsavedGuard({ dirty }: { dirty: boolean }) {
 
 export type PreviewPage = { label: string; path: string; showing?: string };
 type DraftPageProps<T> = {
-  title: string; note: string; draft: ReturnType<typeof useDraft<T>>; pages: PreviewPage[]; toPreview: (value: T) => Draft; children: ReactNode;
+  title: string; note?: string; draft: ReturnType<typeof useDraft<T>>; pages: PreviewPage[]; toPreview: (value: T) => Draft; children: ReactNode;
 };
 
 export function DraftPage<T>({ title, note, draft, pages, toPreview, children }: DraftPageProps<T>) {

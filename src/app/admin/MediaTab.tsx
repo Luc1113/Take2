@@ -59,7 +59,7 @@ export function MediaTab() {
   };
 
   return (
-    <DraftPage title="Photos & Videos" note="The events on the Media page, and what's in them." draft={draft} pages={[{ label: "Media", path: "/media/" }]} toPreview={(media) => ({ media })}>
+    <DraftPage title="Photos & Videos" draft={draft} pages={[{ label: "Media", path: "/media/" }]} toPreview={(media) => ({ media })}>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <UploadSoon label="Upload photos or videos" />
         <p className="min-w-0 flex-1 basis-72 text-white/75">You can&apos;t upload new files yet. For now, add videos with a YouTube link and arrange the photos that are already on the site.</p>
