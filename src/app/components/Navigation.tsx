@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router";
 import { motion } from "motion/react";
-import logo from "../../assets/logo.webp";
+import logo from "../../assets/logo-wide.webp";
 
 export function Navigation() {
   const location = useLocation();
@@ -25,7 +25,7 @@ export function Navigation() {
             <motion.img
               src={logo}
               alt="Take 2 Dance Studio"
-              className="h-9 w-auto sm:h-12"
+              className="h-9 w-auto px-1.5 py-3 sm:h-12 sm:px-0 sm:py-[9px]"
               whileHover={{ scale: 1.05 }}
               transition={{ duration: 0.2 }}
             />
