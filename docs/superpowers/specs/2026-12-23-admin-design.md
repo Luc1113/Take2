@@ -27,6 +27,7 @@ say, and see who has been in touch.
   names are stored with the plan, so later catalog changes don't rewrite old requests.
 - Owners can do everything. Editors can do everything except manage users. Nobody can change their own role or status or
   remove themselves, so there is always an owner. `firestore.rules` enforces all of this.
+- Users shows when each person last signed in, which is noted every time they open the admin.
 - Metrics are daily totals the site adds up itself. Nothing about a visitor is stored, and the team's own browsers are
   not counted.
 - Staff are founders, team or assistants. The two founders can be edited but not added or removed. Assistants show as small

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CircleCheck, CircleSlash, Crown, Pencil, PencilLine, Plus, Search } from "lucide-react";
 import { listAdmins, removeAdmin, saveAdmin, type AdminInput, type AdminUser, type Role } from "../../lib/adminApi";
-import { shortDate } from "./outreach";
+import { dateAndTime, shortDate } from "./outreach";
 import { Avatar, ConfirmButton, EditorModal, Field, iconButton, inputStyle, PageTitle, PhotoPicker, primaryButton, Problem } from "./ui";
 
 const ROLES: { id: Role; label: string }[] = [{ id: "owner", label: "Owner" }, { id: "editor", label: "Editor" }];
@@ -63,18 +63,18 @@ export function UsersTab({ myEmail }: { myEmail: string }) {
         {!visible.length && <p className="mt-6 text-white/75">No users match.</p>}
         <ul className="mt-4 divide-y divide-white/10 border border-white/15 empty:hidden">
           {visible.map((user) => (
-            <li key={user.email} className="grid items-center gap-x-5 gap-y-3 p-4 lg:grid-cols-[minmax(0,1fr)_6.5rem_7rem_7rem_auto]">
+            <li key={user.email} className="grid items-center gap-x-5 gap-y-3 p-4 lg:grid-cols-[minmax(0,1fr)_6.5rem_7rem_10.5rem_auto]">
               <div className="flex min-w-0 items-center gap-3.5">
                 <Avatar name={user.name} photo={user.photo || user.googlePhoto} />
                 <div className="min-w-0">
                   <p className="break-words font-medium">{user.name}{user.email === myEmail && <span className="font-normal text-white/65"> (you)</span>}</p>
                   <p className="break-all text-white/70">{user.email}</p>
-                  {!user.lastSignInAt && <p className="text-white/70">Hasn&apos;t signed in yet</p>}
+                  <p className="text-sm text-white/65">{user.lastSignInAt ? `Last signed in ${dateAndTime(user.lastSignInAt)}` : "Hasn't signed in yet"}</p>
                 </div>
               </div>
               <p className="flex items-center gap-2">{user.role === "owner" ? <Crown className="h-4 w-4 text-red-400" /> : <PencilLine className="h-4 w-4 text-white/65" />}{user.role === "owner" ? "Owner" : "Editor"}</p>
               <p className={`flex items-center gap-2 ${user.active ? "" : "text-white/65"}`}>{user.active ? <CircleCheck className="h-4 w-4 text-emerald-400" /> : <CircleSlash className="h-4 w-4" />}{user.active ? "Active" : "Inactive"}</p>
-              <p className="text-white/75"><span className="lg:sr-only">Added </span>{user.createdAt ? shortDate(user.createdAt) : ""}</p>
+              <p className="text-white/75">{user.createdAt && `Added ${shortDate(user.createdAt)}`}</p>
               <div className="flex items-center justify-end lg:min-w-28">
                 <button type="button" aria-label={`Edit ${user.name}`} onClick={() => setEditing(user)} className={iconButton}><Pencil className="h-4 w-4" /></button>
                 {user.email !== myEmail && <ConfirmButton label="Remove" confirmLabel="Remove for good" ariaLabel={`Remove ${user.name}`} onConfirm={() => handleRemove(user)} />}

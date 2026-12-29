@@ -34,3 +34,4 @@ export function useOutreach() {
 export type Outreach = ReturnType<typeof useOutreach>;
 
 export const shortDate = (date: Date) => date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+export const dateAndTime = (date: Date) => date.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
