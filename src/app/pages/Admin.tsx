@@ -42,7 +42,7 @@ const GROUPS: Group[] = [
     { id: "dropbox", label: "Dropbox", icon: FolderOpen, render: () => <DropboxTab /> },
   ] },
   { name: "Website", tabs: [
-    { id: "events", label: "Events and Announcements", icon: Megaphone, render: () => <EventsTab /> },
+    { id: "events", label: "Announcements", icon: Megaphone, render: () => <EventsTab /> },
     { id: "staff", label: "Staff", icon: Users, render: () => <StaffTab /> },
     { id: "courses", label: "Courses", icon: BookOpen, render: () => <CoursesTab /> },
     { id: "copy", label: "Copy", icon: Type, render: () => <CopyTab /> },

@@ -6,7 +6,7 @@ import { Field, inputStyle } from "./ui";
 
 const PAGE_LINKS = [{ path: "/build-schedule/", label: "Build Your Experience" }, { path: "/media/", label: "Media" }, { path: "/staff/", label: "Staff" }];
 const OTHER_SITE = "other";
-const PREVIEWS = [{ label: "Where Are We Next?", path: "/", showing: "#mailing-list" }, { label: "Announcement", path: "/" }];
+const PREVIEWS = [{ label: "Where Are We Next?", path: "/", showing: "#mailing-list" }, { label: "Alerts", path: "/" }];
 
 export function EventsTab() {
   const { draft, form, set, input } = useGeneralForm(isEventField);
@@ -14,7 +14,7 @@ export function EventsTab() {
   const linkChoice = isOtherSite || (form.noticeLink && !PAGE_LINKS.some(({ path }) => path === form.noticeLink)) ? OTHER_SITE : form.noticeLink;
 
   return (
-    <DraftPage title="Events and Announcements" note="Your next event on the homepage, and the bar across the top of the site." draft={draft} pages={PREVIEWS} toPreview={(general) => ({ general })}>
+    <DraftPage title="Announcements" note="Your next event on the homepage, and the bar across the top of the site." draft={draft} pages={PREVIEWS} toPreview={(general) => ({ general })}>
       <div className="max-w-3xl space-y-10">
         <section className="space-y-5">
           <h2 className={sectionHeading}>Where Are We Next?</h2>
@@ -35,7 +35,7 @@ export function EventsTab() {
           <p className="text-white/70">It comes off the homepage by itself when it ends. Times are New York time.</p>
         </section>
         <section>
-          <h2 className={sectionHeading}>Announcement</h2>
+          <h2 className={sectionHeading}>Alerts</h2>
           <label className="mb-5 flex items-center gap-3">
             <input type="checkbox" checked={form.showNotice} onChange={(event) => set("showNotice", event.target.checked)} className="h-5 w-5 accent-red-600" />
             Show a red bar at the top of every page

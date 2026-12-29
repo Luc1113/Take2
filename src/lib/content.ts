@@ -99,7 +99,7 @@ export function cleanCourse(input: CourseInput): Cleaned<CourseInput> {
   return { value, errors };
 }
 
-/** The next event and the announcement have their own page in the admin, but are saved with the other settings. */
+/** The next event and alerts have their own page in the admin, but are saved with the other settings. */
 export const isEventField = (key: keyof General) => key === "showEvent" || key === "showNotice" || key.startsWith("event") || key.startsWith("notice");
 
 export const changedFields = <T extends object>(before: T, after: T) =>
@@ -117,7 +117,7 @@ export function cleanGeneral(input: General): Cleaned<General> {
   if (!isHandle(value.youtube)) errors.youtube = "Enter a YouTube handle, like @Take2Company.";
   if (!isHandle(value.tiktok)) errors.tiktok = "Enter a TikTok handle, like @take2company.";
   if (value.showNotice) {
-    if (!value.noticeText) errors.noticeText = "Enter what the announcement should say.";
+    if (!value.noticeText) errors.noticeText = "Enter what the alert should say.";
     else if (value.noticeText.length > 160) errors.noticeText = "Keep it under 160 characters.";
     if (!isLink(value.noticeLink)) errors.noticeLink = "Enter a full web address, like https://example.com.";
   }

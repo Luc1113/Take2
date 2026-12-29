@@ -13,7 +13,7 @@ say, and see who has been in touch.
   tabs the person picked.
 - **Outreach:** Submitted Schedules, Mailing List, Metrics.
 - **Media:** Photos & Videos (uploads coming soon), Dropbox.
-- **Website:** Events and Announcements (Where Are We Next? and the announcement bar), Staff, Courses, Copy.
+- **Website:** Announcements (Where Are We Next? and Alerts, the red bar across the top of the site), Staff, Courses, Copy.
 - **Settings:** General (form switches, contact details, and a danger zone for owners), Users
   (owners only), Edit Favorites.
 
@@ -43,7 +43,7 @@ say, and see who has been in touch.
 - Build Your Experience can hold up to 4 rooms. Each day splits into a column per room, and a room can't be booked twice at once.
   Plans store the room's name with each class and break, and leave it empty when there's only one room.
 - People on the mailing list can be edited. A missing name is saved and shown as "-", and left empty in the CSV.
-- Events and announcements have their own page but are saved in `site/general` with the other settings. Both pages save only the fields
+- The next event and alerts have their own page but are saved in `site/general` with the other settings. Both pages save only the fields
   that changed, so an older page can't undo the other's edits.
 - Favorites belong to each person and are saved on their entry in `admins`. A favorite moves out of its group, so each tab
   shows once. Dashboard is always the first one.

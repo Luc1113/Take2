@@ -113,7 +113,7 @@ test("category names are tidied and can't repeat", () => {
   assert.ok(cleanCategory("x".repeat(61), []).error);
 });
 
-test("announcements stop after their last day in New York", () => {
+test("alerts stop after their last day in New York", () => {
   const notice = { ...BLANK_GENERAL, showNotice: true, noticeText: "Spots open", noticeUntil: "2026-12-27" };
   assert.equal(isNoticeOn(notice, new Date("2026-12-28T04:59:00Z")), true); // 11:59 PM on the 27th
   assert.equal(isNoticeOn(notice, new Date("2026-12-28T05:01:00Z")), false);
@@ -121,7 +121,7 @@ test("announcements stop after their last day in New York", () => {
   assert.equal(isNoticeOn({ ...notice, showNotice: false }, new Date()), false);
 });
 
-test("announcement links and social handles are checked", () => {
+test("alert links and social handles are checked", () => {
   const check = (over: Partial<General>) => cleanGeneral({ ...BLANK_GENERAL, email: "a@b.co", showNotice: true, noticeText: "Hi", ...over });
   assert.deepEqual(check({ noticeLink: "/media/" }).errors, {});
   assert.equal(check({ noticeLink: "example.com/x" }).value.noticeLink, "https://example.com/x");
@@ -139,7 +139,7 @@ test("saving settings only writes what changed, so an older page can't undo some
   assert.deepEqual(changedFields(general, { ...general }), {});
 });
 
-test("the event and announcement fields are told apart from the other settings", () => {
+test("the event and alert fields are told apart from the other settings", () => {
   assert.deepEqual((Object.keys(BLANK_GENERAL) as (keyof General)[]).filter(isEventField),
     ["showNotice", "noticeText", "noticeLink", "noticeUntil", "showEvent", "eventName", "eventStreet", "eventCity", "eventDate", "eventStart", "eventEnd"]);
 });
