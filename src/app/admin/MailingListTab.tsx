@@ -156,7 +156,6 @@ function PersonEditor({ person, others, onSave, onClose }: { person: Signup | nu
           )}</Field>
         ))}
       </div>
-      {!person && <p className="text-white/70">Only add people who asked to get Take 2&apos;s emails.</p>}
     </EditorModal>
   );
 }
