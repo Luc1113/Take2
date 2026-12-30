@@ -5,13 +5,15 @@ import { latestByEmail, type Signup } from "./signups.ts";
 export const PACKS = [1000, 5000, 10000];
 export const CUSTOM_MIN = 1000;
 export const CUSTOM_MAX = 100000;
-const STRIPE_MINIMUM = 50;
 
-/** What Amazon ($0.10 per 1,000) and Stripe (2.9% + 30 cents) charge, rounded up. Null if that many can't be bought. */
+/**
+ * What sending costs plus 25 cents, rounded up, so a purchase never loses money. Null if that many can't be bought.
+ * Amazon charges $0.10 per 1,000, and a cent more covers its charge for data. Stripe charges 30 cents and up to 4.4%, for foreign cards.
+ */
 export function priceCents(emails: number): number | null {
   if (!Number.isInteger(emails) || emails < CUSTOM_MIN || emails > CUSTOM_MAX) return null;
-  // (emails x 0.01 + 30) / 0.971, in whole numbers so rounding can't be off by a cent.
-  return Math.max(STRIPE_MINIMUM, Math.ceil(((emails + 3000) * 10) / 971));
+  // (emails x 0.011 + 30 + 25) / 0.956, in whole numbers so rounding can't be off by a cent.
+  return Math.ceil((emails * 11 + 55000) / 956);
 }
 export const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 

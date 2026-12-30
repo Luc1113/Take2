@@ -60,7 +60,7 @@ export function BuyEmails({ need, onClose }: { need: number; onClose: () => void
           <input {...props} autoFocus inputMode="numeric" value={custom} onChange={(event) => { setCustom(event.target.value); setProblem(null); }} className={inputStyle} />
         )}</Field>
       )}
-      <p className="text-white/70">You&apos;ll pay on Stripe&apos;s page in a new tab. The price only covers sending costs and card fees.</p>
+      <p className="text-white/70">You&apos;ll pay on Stripe&apos;s page in a new tab.</p>
       {link && <p role="status">Your browser blocked the new tab. <a href={link} target="_blank" rel="noreferrer" onClick={onClose} className="text-red-400 underline underline-offset-4">Open checkout</a></p>}
     </EditorModal>
   );

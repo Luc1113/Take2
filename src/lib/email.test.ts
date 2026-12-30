@@ -10,16 +10,18 @@ const signup = (email: string, day = "2026-12-01"): Signup => ({
 });
 const blocked = (email: string, reason: Blocked["reason"], day = "2026-12-10"): Blocked => ({ email, reason, at: new Date(`${day}T12:00:00Z`) });
 
-test("packs cost what Amazon and Stripe charge, and never under Stripe's minimum", () => {
+test("packs have a set price, never under Stripe's 50 cent minimum", () => {
   assert.deepEqual(PACKS, [1000, 5000, 10000]);
-  assert.deepEqual([1000, 5000, 10000, 25000, 100000].map(priceCents), [50, 83, 134, 289, 1061]);
+  assert.deepEqual([1000, 5000, 10000, 25000, 100000].map(priceCents), [70, 116, 173, 346, 1209]);
+  assert.ok(priceCents(1000)! >= 50);
 });
 
-test("every amount covers its costs, and is never more than a cent over", () => {
+test("every amount leaves 25 cents, even with a foreign card and the longest emails", () => {
   for (let emails = 1000; emails <= 100000; emails += 1) {
     const cents = priceCents(emails)!;
-    const kept = cents - (cents * 0.029 + 30) - emails * 0.01;
-    assert.ok(kept > -1e-9 && (cents === 50 || kept <= 1), `${emails} emails keeps ${kept} cents`);
+    const data = (emails * 80 * 12) / 1_000_000; // 80 KB each, at 12 cents a gigabyte.
+    const kept = cents - (cents * 0.044 + 30) - emails * 0.01 - data;
+    assert.ok(kept >= 25 && kept < 31, `${emails} emails keeps ${kept} cents`);
   }
 });
 

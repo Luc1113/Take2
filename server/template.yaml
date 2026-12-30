@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: Sends one client's mailing list emails and sells them the emails at cost.
+Description: Sends one client's mailing list emails and sells them the emails.
 
 Parameters:
   ClientId: { Type: String, AllowedPattern: "[a-z0-9-]+" }

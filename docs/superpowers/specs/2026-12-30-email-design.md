@@ -1,12 +1,12 @@
 # Email design
 
-Requested and approved by Luca on 2026-12-30: Amazon for sending and for the server, prepaid emails at cost through Stripe,
+Requested and approved by Luca on 2026-12-30: Amazon for sending and for the server, prepaid emails close to cost through Stripe,
 no monthly fees, and Firebase billing stays off. There's no deadline.
 
 ## Intent
 
 Take 2 writes an email in the admin and sends it to everyone on the mailing list, from their own Take 2 address. They pay
-for the emails they use, up front and at cost. Luca makes no profit on it and shouldn't end up paying for it.
+for the emails they use, up front, at cost plus about 25 cents a purchase, so Luca never ends up paying for it.
 
 ## What Take 2 sees
 
@@ -50,10 +50,11 @@ A new **Email** tab under Outreach, after Mailing List.
 
 ## Price
 
-`price in cents = the larger of 50 and round up((emails x 0.01 + 30) / 0.971)`
+`price in cents = round up((emails x 0.011 + 30 + 25) / 0.956)`
 
-That is Amazon's $0.10 per 1,000 plus Stripe's 2.9% + 30 cents, and nothing else. Stripe won't charge less than $0.50, so
-1,000 emails costs that and leaves about 9 cents over. The server works out the price. The page only shows it.
+That is Amazon's $0.10 per 1,000 plus a cent for data, Stripe's 30 cents plus up to 4.4% (foreign cards; US cards are 2.9%), and a
+25 cent cushion Luca asked for on 2026-12-30. Refunds and disputes aren't covered: Stripe keeps its fee on a refund. Amazon's rate
+is the one without a plan. Its plans cost more per email. The server works out the price. The page only shows it.
 Custom takes any whole number from 1,000 to 100,000.
 
 ## Approaches
@@ -155,7 +156,6 @@ real send.
   at any time in the Google console.
 - **Anyone can put any address on the mailing list** through the homepage form. Junk addresses use up emails and cause bounces,
   and too many bounces can get sending paused. Bounced addresses are blocked after the first one.
-- Foreign cards cost Stripe a little more than the price allows for, a few cents at most on these amounts.
 
 ## Setup
 

@@ -18,7 +18,7 @@ test("checkout charges the right price and brings them back to the Email tab", a
   assert.equal(sent.mode, "payment");
   assert.equal(sent.line_items.length, 1);
   assert.equal(sent.line_items[0].quantity, 1);
-  assert.equal(sent.line_items[0].price_data.unit_amount, 83);
+  assert.equal(sent.line_items[0].price_data.unit_amount, 116);
   assert.equal(sent.line_items[0].price_data.currency, "usd");
   assert.equal(sent.line_items[0].price_data.product_data.name, "5,000 emails");
   assert.deepEqual(sent.metadata, { client: "take2", emails: "5000", buyer: "ana@x.co" });
