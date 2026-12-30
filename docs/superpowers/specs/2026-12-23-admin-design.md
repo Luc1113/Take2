@@ -43,7 +43,7 @@ say, and see who has been in touch.
   Firestore can't slow down guessing, so codes are at least 6 characters and the admin suggests random ones.
 - Build Your Experience can hold up to 4 rooms. Each day splits into a column per room, and a room can't be booked twice at once.
   Plans store the room's name with each class and break, and leave it empty when there's only one room.
-- People on the mailing list can be edited. A missing name is saved and shown as "-", and left empty in the CSV.
+- People on the mailing list can be edited, and admins can add someone. Only an email is needed. Someone who unsubscribed can't be added back by an admin. A missing name is saved and shown as "-", and left empty in the CSV.
 - The next event and alerts have their own page but are saved in `site/general` with the other settings. Both pages save only the fields
   that changed, so an older page can't undo the other's edits.
 - Favorites belong to each person and are saved on their entry in `admins`. A favorite moves out of its group, so each tab

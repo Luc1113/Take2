@@ -36,14 +36,16 @@ export async function readSend(id: string): Promise<PastSend | null> {
   const entry = await getDoc(doc(db, "emailSends", id));
   return entry.exists() ? toSend(id, entry.data()) : null;
 }
+export const readBlocked = async (): Promise<Blocked[]> => (await getDocs(collection(db, "emailBlocked"))).docs
+  .map((item) => ({ email: text(item.data().email), reason: item.data().reason as Blocked["reason"], at: date(item.data().at) }));
 export async function readEmail(): Promise<EmailInfo> {
   const [left, blocked, sends, signatures, tests] = await Promise.all([
-    readLeft(), getDocs(collection(db, "emailBlocked")), getDocs(query(collection(db, "emailSends"), orderBy("createdAt", "desc"), limit(20))),
+    readLeft(), readBlocked(), getDocs(query(collection(db, "emailSends"), orderBy("createdAt", "desc"), limit(20))),
     getDocs(collection(db, "emailSignatures")), getDoc(doc(db, "emailSettings", "tests")),
   ]);
   return {
     left,
-    blocked: blocked.docs.map((item) => ({ email: text(item.data().email), reason: item.data().reason as Blocked["reason"], at: date(item.data().at) })),
+    blocked,
     sends: sends.docs.map((item) => toSend(item.id, item.data())),
     signatures: byName(signatures.docs.map((item) => ({ ...(readSignature(item.data()) ?? EMPTY_SIGNATURE), id: item.id, name: text(item.data().name) }))),
     tests: (tests.data()?.to ?? []) as string[], // The rules only let a list of addresses be saved.

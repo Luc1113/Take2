@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanDraft, dollars, EMPTY_DRAFT, PACKS, pickRecipients, priceCents, readSignature, readTestAddresses, type Blocked, type EmailDraft } from "./email.ts";
+import { cleanDraft, dollars, EMPTY_DRAFT, PACKS, pickRecipients, priceCents, readSignature, readTestAddresses, whyNotAdd, type Blocked, type EmailDraft } from "./email.ts";
 import { richText } from "./richText.ts";
 import type { Signup } from "./signups.ts";
 
@@ -113,4 +113,13 @@ test("a test address that isn't one, or more than five, is pointed out", () => {
   assert.match(readTestAddresses("ana@x.co\nbo.x.co").error!, /bo\.x\.co/);
   assert.ok(readTestAddresses("a@b").error && readTestAddresses("<ana@x.co>").error && readTestAddresses(`${"a".repeat(250)}@x.co`).error);
   assert.match(readTestAddresses([1, 2, 3, 4, 5, 6].map((n) => `a${n}@x.co`).join("\n")).error!, /5/);
+});
+
+test("someone who can't be emailed can't be added by an admin", () => {
+  const at = new Date();
+  const blocked: Blocked[] = [{ email: "ana@x.co", reason: "unsubscribed", at }, { email: "bo@x.co", reason: "bounced", at }, { email: "cy@x.co", reason: "complained", at }];
+  assert.match(whyNotAdd("Ana@x.co ", blocked)!, /unsubscribed.*homepage/);
+  assert.match(whyNotAdd("bo@x.co", blocked)!, /bounce/);
+  assert.match(whyNotAdd("cy@x.co", blocked)!, /spam/);
+  assert.equal(whyNotAdd("dee@x.co", blocked), undefined);
 });

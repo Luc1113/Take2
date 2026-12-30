@@ -158,6 +158,12 @@ export async function listSignups(): Promise<Signup[]> {
     };
   });
 }
+/** Puts someone on the mailing list from the admin. */
+export async function addSignup(value: SignupInput): Promise<Signup> {
+  const entry = doc(collection(db, "signups"));
+  await setDoc(entry, { ...value, createdAt: serverTimestamp() });
+  return { ...value, id: entry.id, createdAt: new Date() };
+}
 export const removeSignups = async (ids: string[]) => { await Promise.all(ids.map((id) => deleteDoc(doc(db, "signups", id)))); };
 
 /** `olderIds` are earlier signups by the same person. They get the new email too, or they'd show up as someone else. */

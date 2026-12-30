@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
-import { Download, Pencil, Search } from "lucide-react";
-import { removeSignups, saveSignup } from "../../lib/adminApi";
+import { Download, Pencil, Plus, Search } from "lucide-react";
+import { addSignup, removeSignups, saveSignup } from "../../lib/adminApi";
+import { whyNotAdd } from "../../lib/email";
+import { readBlocked } from "../../lib/emailApi";
 import { cleanSignupEdit, fullName, givenName, latestByEmail, sameEmail, signupsToCsv, type Signup, type SignupErrors, type SignupInput } from "../../lib/signups";
 import { shortDate, type Outreach } from "./outreach";
-import { ConfirmButton, EditorModal, Empty, Field, iconButton, inputStyle, PageTitle, primaryButton, Problem } from "./ui";
+import { ConfirmButton, EditorModal, Empty, Field, iconButton, inputStyle, PageTitle, primaryButton, Problem, quietButton } from "./ui";
 
 function downloadCsv(signups: Signup[]) {
   const url = URL.createObjectURL(new Blob([signupsToCsv(signups)], { type: "text/csv;charset=utf-8" }));
@@ -18,7 +20,7 @@ export function MailingListTab({ outreach }: { outreach: Outreach }) {
   const { data, failed, reload, update } = outreach;
   const [problem, setProblem] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<Signup | null>(null);
+  const [editing, setEditing] = useState<Signup | "new" | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const people = useMemo(() => latestByEmail(data?.signups ?? []), [data]);
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -51,6 +53,12 @@ export function MailingListTab({ outreach }: { outreach: Outreach }) {
     update({ signups: all.map((item) => (item.id === person.id ? { ...item, ...value } : older.includes(item) ? { ...item, email: value.email } : item)) });
     setEditing(null);
   };
+  const handleAdd = async (value: SignupInput) => {
+    const added = await addSignup(value);
+    update({ signups: [added, ...(data?.signups ?? [])] });
+    setQuery(""); // Or a search could hide the person just added.
+    setEditing(null);
+  };
   const actions = (person: Signup) => (
     <span className="inline-flex items-center gap-1">
       <button type="button" aria-label={`Edit ${person.email}`} title="Edit" onClick={() => setEditing(person)} className={iconButton}><Pencil className="h-4 w-4" /></button>
@@ -61,7 +69,10 @@ export function MailingListTab({ outreach }: { outreach: Outreach }) {
   return (
     <>
       <PageTitle title="Mailing List" note={data && `${people.length} ${people.length === 1 ? "person" : "people"}`}>
-        <button type="button" onClick={handleDownload} disabled={!people.length || isDownloading} className={primaryButton}><Download className="h-4 w-4" />{isDownloading ? "Preparing..." : "Download CSV"}</button>
+        {data && <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={handleDownload} disabled={!people.length || isDownloading} className={quietButton}><Download className="h-4 w-4" />{isDownloading ? "Preparing..." : "Download CSV"}</button>
+          <button type="button" onClick={() => setEditing("new")} className={primaryButton}><Plus className="h-4 w-4" />Add contact</button>
+        </div>}
       </PageTitle>
       {(problem || failed) && <div className="mt-6"><Problem onRetry={failed ? reload : undefined}>{problem ?? "The mailing list didn't load. Check your connection."}</Problem></div>}
       {!data && !failed && <p role="status" className="mt-8 text-white/70">Loading...</p>}
@@ -99,7 +110,8 @@ export function MailingListTab({ outreach }: { outreach: Outreach }) {
           </li>
         ))}</ul>
       </>}
-      {editing && <PersonEditor person={editing} others={people.filter((item) => item.id !== editing.id)} onSave={(value) => handleSave(editing, value)} onClose={() => setEditing(null)} />}
+      {editing === "new" && <PersonEditor person={null} others={people} onSave={handleAdd} onClose={() => setEditing(null)} />}
+      {editing && editing !== "new" && <PersonEditor person={editing} others={people.filter((item) => item.id !== editing.id)} onSave={(value) => handleSave(editing, value)} onClose={() => setEditing(null)} />}
     </>
   );
 }
@@ -109,8 +121,11 @@ const FIELDS: { name: keyof SignupInput; label: string; type: string }[] = [
   { name: "email", label: "Email", type: "email" }, { name: "phone", label: "Phone (optional)", type: "tel" },
 ];
 
-function PersonEditor({ person, others, onSave, onClose }: { person: Signup; others: Signup[]; onSave: (value: SignupInput) => Promise<void>; onClose: () => void }) {
-  const [start] = useState<SignupInput>(() => ({ firstName: givenName(person.firstName), lastName: givenName(person.lastName), email: person.email, phone: person.phone }));
+/** Edits someone on the list, or adds someone new when `person` is null. */
+function PersonEditor({ person, others, onSave, onClose }: { person: Signup | null; others: Signup[]; onSave: (value: SignupInput) => Promise<void>; onClose: () => void }) {
+  const [start] = useState<SignupInput>(() => (person
+    ? { firstName: givenName(person.firstName), lastName: givenName(person.lastName), email: person.email, phone: person.phone }
+    : { firstName: "", lastName: "", email: "", phone: "" }));
   const [form, setForm] = useState(start);
   const [errors, setErrors] = useState<SignupErrors>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -123,15 +138,17 @@ function PersonEditor({ person, others, onSave, onClose }: { person: Signup; oth
     setIsSaving(true);
     setProblem(null);
     try {
+      const stop = value.email === person?.email ? undefined : whyNotAdd(value.email, await readBlocked());
+      if (stop) { setErrors({ email: stop }); setIsSaving(false); return; }
       await onSave(value);
     } catch {
       setIsSaving(false);
-      setProblem("Your changes weren't saved. Check your connection and try again.");
+      setProblem(`${person ? "Your changes weren't saved" : "They weren't added"}. Check your connection and try again.`);
     }
   };
 
   return (
-    <EditorModal title="Edit person" submitLabel="Save" dirty={FIELDS.some(({ name }) => form[name] !== start[name])} busy={isSaving} problem={problem} onSubmit={handleSubmit} onClose={onClose}>
+    <EditorModal title={person ? "Edit person" : "Add contact"} submitLabel={person ? "Save" : "Add"} busyLabel={person ? undefined : "Adding..."} dirty={FIELDS.some(({ name }) => form[name] !== start[name])} busy={isSaving} problem={problem} onSubmit={handleSubmit} onClose={onClose}>
       <div className="grid gap-5 sm:grid-cols-2">
         {FIELDS.map(({ name, label, type }) => (
           <Field key={name} label={label} error={errors[name]}>{(props) => (
@@ -139,6 +156,7 @@ function PersonEditor({ person, others, onSave, onClose }: { person: Signup; oth
           )}</Field>
         ))}
       </div>
+      {!person && <p className="text-white/70">Only add people who asked to get Take 2&apos;s emails.</p>}
     </EditorModal>
   );
 }

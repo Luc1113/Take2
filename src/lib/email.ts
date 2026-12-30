@@ -78,6 +78,16 @@ export function readTestAddresses(typed: string): { value: string[]; error?: str
 /** Someone who shouldn't be emailed. */
 export type Blocked = { email: string; reason: "unsubscribed" | "bounced" | "complained"; at: Date };
 const sameCase = (email: string) => email.trim().toLowerCase();
+const WHY_NOT_ADD: Record<Blocked["reason"], string> = {
+  unsubscribed: "This person unsubscribed. They can rejoin with the form on the homepage.",
+  bounced: "Emails to this address bounce, so it can't be added.",
+  complained: "This person marked an email as spam, so they can't be added.",
+};
+/** Why an admin can't put this address on the list. A new signup undoes an unsubscribe, so that has to come from the person. */
+export function whyNotAdd(email: string, blocked: Blocked[]): string | undefined {
+  const stop = blocked.find((item) => sameCase(item.email) === sameCase(email));
+  return stop && WHY_NOT_ADD[stop.reason];
+}
 
 /** One address per person who can be emailed. `chosen` narrows it to those people, and null means everyone. */
 export function pickRecipients(signups: Signup[], blocked: Blocked[], chosen: string[] | null = null): string[] {
