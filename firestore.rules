@@ -183,6 +183,41 @@ service cloud.firestore {
       }
     }
 
+    // Emails to the mailing list. Nobody can change these from the website: only the email server does, and it signs in
+    // with its own key instead of going through these rules.
+    match /email/{id} { allow read: if isAdmin(); }
+    match /emailPurchases/{id} { allow read: if isAdmin(); }
+    match /emailSends/{path=**} { allow read: if isAdmin(); }
+    match /emailBlocked/{id} { allow read: if isAdmin(); }
+    // Signatures are the exception: admins write these themselves.
+    // Where the test button sends to: { to: [up to five addresses] }.
+    match /emailSettings/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && id == 'tests'
+        && request.resource.data.keys().hasOnly(['to'])
+        && isTestList(request.resource.data.get('to', null));
+
+      function isTestList(to) {
+        return to is list && to.size() <= 5
+          && (to.size() < 1 || isEmail(to[0]))
+          && (to.size() < 2 || isEmail(to[1]))
+          && (to.size() < 3 || isEmail(to[2]))
+          && (to.size() < 4 || isEmail(to[3]))
+          && (to.size() < 5 || isEmail(to[4]));
+      }
+    }
+    match /emailSignatures/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'signOff', 'logo', 'body'])
+        && request.resource.data.keys().hasAll(['name', 'signOff', 'logo', 'body'])
+        && isText(request.resource.data.name, 1, 60)
+        && isText(request.resource.data.signOff, 0, 100)
+        && request.resource.data.logo is bool
+        && request.resource.data.body is map;
+    }
+
     // Who has the admin open, keyed by email. Each browser notes the time while it's in use.
     match /presence/{email} {
       allow read: if isAdmin();

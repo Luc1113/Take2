@@ -239,7 +239,7 @@ export async function switchOffEditors(): Promise<number> {
 
 /** Everything in the database, as plain data. */
 export async function readEverything(): Promise<Record<string, Record<string, unknown>>> {
-  const names = ["site", "staff", "courses", "dropbox", "dropboxLinks", "schedules", "signups", "metrics", "admins"];
+  const names = ["site", "staff", "courses", "dropbox", "dropboxLinks", "schedules", "signups", "metrics", "admins", "email", "emailPurchases", "emailSends", "emailBlocked", "emailSignatures", "emailSettings"];
   const plain = (value: unknown) => (value instanceof Timestamp ? value.toDate().toISOString() : value);
   const all = await Promise.all(names.map((name) => getDocs(collection(db, name))));
   return Object.fromEntries(names.map((name, index) => [name, Object.fromEntries(all[index].docs.map((item) =>

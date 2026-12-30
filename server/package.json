@@ -1,0 +1,24 @@
+{
+  "name": "take2-email-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 'test/*.test.ts'",
+    "test:db": "firebase emulators:exec --config ../firebase.json --project demo-take2 'npm test'",
+    "pretend": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8181 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9199 node test/pretend.ts",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-sesv2": "^3.1199.0",
+    "@aws-sdk/client-sqs": "^3.1199.0",
+    "@aws-sdk/client-ssm": "^3.1199.0",
+    "firebase-admin": "^14.7.0",
+    "stripe": "^23.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

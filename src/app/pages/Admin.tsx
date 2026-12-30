@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { BarChart3, BookOpen, CalendarCheck, FolderOpen, Images, LayoutDashboard, Mail, Megaphone, Menu, Settings, Star, Type, UserCog, Users, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, CalendarCheck, FolderOpen, Images, LayoutDashboard, Mail, Megaphone, Menu, Send, Settings, Star, Type, UserCog, Users, X, type LucideIcon } from "lucide-react";
 import logo from "../../assets/logo.webp";
 import { signIn, signOutAdmin, watchAdmin, type AdminState, type AdminUser } from "../../lib/adminApi";
+import { EMAIL_URL } from "../../lib/emailApi";
 import { arrangeMenu } from "../../lib/menu";
 import { useSeo } from "../../seo/useSeo";
 import { CopyTab } from "../admin/CopyTab";
@@ -10,6 +11,7 @@ import { CoursesTab } from "../admin/CoursesTab";
 import { DashboardTab } from "../admin/DashboardTab";
 import { UnsavedContext } from "../admin/draft";
 import { DropboxTab } from "../admin/DropboxTab";
+import { EmailTab } from "../admin/EmailTab";
 import { EventsTab } from "../admin/EventsTab";
 import { FavoritesTab, useFavorites, type Favorites } from "../admin/FavoritesTab";
 import { GeneralTab } from "../admin/GeneralTab";
@@ -35,6 +37,8 @@ const GROUPS: Group[] = [
   { name: "Outreach", tabs: [
     { id: "schedules", label: "Submitted Schedules", icon: CalendarCheck, render: ({ outreach }) => <SchedulesTab outreach={outreach} /> },
     { id: "mailing-list", label: "Mailing List", icon: Mail, render: ({ outreach }) => <MailingListTab outreach={outreach} /> },
+    // Hidden until the site knows where the email server is.
+    ...(EMAIL_URL ? [{ id: "email", label: "Email", icon: Send, render: ({ outreach, me }: TabProps) => <EmailTab outreach={outreach} me={me} /> }] : []),
     { id: "metrics", label: "Metrics", icon: BarChart3, render: ({ outreach }) => <MetricsTab outreach={outreach} /> },
   ] },
   { name: "Media", tabs: [

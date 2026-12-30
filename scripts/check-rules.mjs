@@ -48,6 +48,15 @@ const checks = [
   ["adding a Dropbox event is refused", 403, () => create("dropbox/rules-check", { name: "x" }, { serverTime: false })],
   ["listing locked Dropbox links is refused", 403, () => fetch(`${root}/dropboxLinks`)],
   ["adding a locked Dropbox link is refused", 403, () => create("dropboxLinks/rules-check", { link: "https://www.dropbox.com/x" }, { serverTime: false })],
+  ["seeing how many emails are left is refused", 403, () => fetch(`${root}/email/account`)],
+  ["adding emails without paying is refused", 403, () => create("email/account", { left: "99999" }, { serverTime: false })],
+  ["seeing past emails is refused", 403, () => fetch(`${root}/emailSends`)],
+  ["seeing who unsubscribed is refused", 403, () => fetch(`${root}/emailBlocked`)],
+  ["seeing email signatures is refused", 403, () => fetch(`${root}/emailSignatures`)],
+  ["seeing where test emails go is refused", 403, () => fetch(`${root}/emailSettings/tests`)],
+  ["changing where test emails go is refused", 403, () => create("emailSettings/tests", { to: "x" }, { serverTime: false })],
+  ["adding an email signature is refused", 403, () => create("emailSignatures/rules-check", { name: "x" }, { serverTime: false })],
+  ["seeing email purchases is refused", 403, () => fetch(`${root}/emailPurchases`)],
   ["a wrong Dropbox code finds nothing", 404, () => fetch(`${root}/dropboxLinks/rules-check_WRONG1`)],
 ];
 

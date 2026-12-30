@@ -11,7 +11,7 @@ say, and see who has been in touch.
 
 - **Favorites:** Dashboard (new schedules, mailing list size, recent visits, next event, latest activity), then whichever
   tabs the person picked.
-- **Outreach:** Submitted Schedules, Mailing List, Metrics.
+- **Outreach:** Submitted Schedules, Mailing List, Email (see `2026-12-30-email-design.md`), Metrics.
 - **Media:** Photos & Videos (uploads coming soon), Dropbox.
 - **Website:** Announcements (Where Are We Next? and Alerts, the red bar across the top of the site), Staff, Courses, Copy.
 - **Settings:** General (form switches, contact details, and a danger zone for owners), Users

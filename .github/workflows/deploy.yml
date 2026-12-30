@@ -32,6 +32,9 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # The email server's address. The admin hides the Email tab when it's empty.
+          VITE_EMAIL_URL: ${{ vars.EMAIL_URL }}
 
       # `npm run build` (scripts/postbuild-seo.mjs) writes per-route <route>/index.html
       # (HTTP 200 with route-specific metadata), 404.html, sitemap.xml and robots.txt.

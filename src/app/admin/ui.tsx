@@ -96,9 +96,9 @@ export function UnsavedDialog({ onResume, onCancel }: { onResume: () => void; on
   );
 }
 
-type ModalProps = { title: string; submitLabel: string; dirty: boolean; busy?: boolean; problem?: string | null; onSubmit: () => void; onClose: () => void; children: ReactNode };
+type ModalProps = { title: string; submitLabel: string; busyLabel?: string; dirty: boolean; busy?: boolean; problem?: string | null; onSubmit: () => void; onClose: () => void; children: ReactNode };
 
-export function EditorModal({ title, submitLabel, dirty, busy, problem, onSubmit, onClose, children }: ModalProps) {
+export function EditorModal({ title, submitLabel, busyLabel = "Saving...", dirty, busy, problem, onSubmit, onClose, children }: ModalProps) {
   const [isLeaving, setIsLeaving] = useState(false);
   const tryClose = () => { if (busy) return; if (dirty) setIsLeaving(true); else onClose(); };
   return (
@@ -115,7 +115,7 @@ export function EditorModal({ title, submitLabel, dirty, busy, problem, onSubmit
             {problem && <p role="alert" className="px-5 pb-3 text-red-400 sm:px-6">{problem}</p>}
             <div className="flex justify-end gap-3 border-t border-white/15 px-5 py-4 sm:px-6">
               <button type="button" onClick={tryClose} className={quietButton}>Cancel</button>
-              <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving..." : submitLabel}</button>
+              <button type="submit" disabled={busy} className={primaryButton}>{busy ? busyLabel : submitLabel}</button>
             </div>
           </form>
         </Dialog.Content>

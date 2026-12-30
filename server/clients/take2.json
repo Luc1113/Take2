@@ -1,0 +1,7 @@
+{
+  "id": "take2",
+  "name": "Take 2",
+  "siteUrl": "https://take2company.com",
+  "from": "connect@take2company.com",
+  "firebaseProject": "take2-company"
+}

@@ -1,0 +1,156 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Sends one client's mailing list emails and sells them the emails at cost.
+
+Parameters:
+  ClientId: { Type: String, AllowedPattern: "[a-z0-9-]+" }
+  ClientJson: { Type: String, Description: The client's settings file }
+  SendingDomain: { Type: String }
+  SiteUrl: { Type: String }
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Architectures: [arm64]
+    Handler: index.handler
+    MemorySize: 512
+    Environment:
+      Variables:
+        CLIENT: !Ref ClientJson
+        NODE_OPTIONS: --enable-source-maps
+
+Resources:
+  # Talks to the admin, Stripe, and people unsubscribing. It checks who's asking itself, because Stripe and
+  # people unsubscribing can't sign in to AWS.
+  Web:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: build/web/
+      Timeout: 30
+      LoggingConfig: { LogGroup: !Ref WebLogs }
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins: [!Ref SiteUrl, "http://localhost:5173"]
+          AllowMethods: [POST]
+          AllowHeaders: [authorization, content-type]
+          MaxAge: 3600
+      Environment:
+        Variables: { QUEUE_URL: !Ref Sends }
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [ses:SendBulkEmail, ses:SendBulkTemplatedEmail]
+              Resource:
+                - !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SendingDomain}
+                - !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ClientId}-email
+            - Effect: Allow
+              Action: ses:GetAccount
+              Resource: "*"
+            - Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt Sends.Arn
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/email/${ClientId}/*
+
+  Worker:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: build/worker/
+      Timeout: 120
+      LoggingConfig: { LogGroup: !Ref WorkerLogs }
+      Environment:
+        Variables: { QUEUE_URL: !Ref Sends, WEB_URL: !GetAtt WebUrl.FunctionUrl }
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [ses:SendBulkEmail, ses:SendBulkTemplatedEmail]
+              Resource:
+                - !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SendingDomain}
+                - !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ClientId}-email
+            - Effect: Allow
+              Action: ses:GetAccount
+              Resource: "*"
+            - Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt Sends.Arn
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/email/${ClientId}/google-key
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/email/${ClientId}/unsubscribe
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/email/${ClientId}/only-to
+      Events:
+        Send:
+          Type: SQS
+          Properties: { Queue: !GetAtt Sends.Arn, BatchSize: 1 }
+
+  Events:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: build/events/
+      Timeout: 30
+      LoggingConfig: { LogGroup: !Ref EventsLogs }
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/email/${ClientId}/google-key
+      Events:
+        Report:
+          Type: SNS
+          Properties: { Topic: !Ref Reports }
+
+  WebLogs: { Type: AWS::Logs::LogGroup, Properties: { RetentionInDays: 30 } }
+  WorkerLogs: { Type: AWS::Logs::LogGroup, Properties: { RetentionInDays: 30 } }
+  EventsLogs: { Type: AWS::Logs::LogGroup, Properties: { RetentionInDays: 30 } }
+
+  Sends:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${ClientId}-email-sends.fifo
+      FifoQueue: true
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 720
+      RedrivePolicy: { deadLetterTargetArn: !GetAtt StuckSends.Arn, maxReceiveCount: 3 }
+  StuckSends:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${ClientId}-email-stuck.fifo
+      FifoQueue: true
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+
+  # Amazon's reports about bounces and spam complaints.
+  Reports: { Type: AWS::SNS::Topic }
+  ReportsPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Reports]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ses.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref Reports
+            Condition: { StringEquals: { "AWS:SourceAccount": !Ref AWS::AccountId } }
+  Emails:
+    Type: AWS::SES::ConfigurationSet
+    Properties:
+      Name: !Sub ${ClientId}-email
+      SuppressionOptions: { SuppressedReasons: [BOUNCE, COMPLAINT] }
+  EmailReports:
+    Type: AWS::SES::ConfigurationSetEventDestination
+    DependsOn: ReportsPolicy
+    Properties:
+      ConfigurationSetName: !Ref Emails
+      EventDestination:
+        Name: reports
+        Enabled: true
+        MatchingEventTypes: [bounce, complaint]
+        SnsDestination: { TopicARN: !Ref Reports }
+
+Outputs:
+  WebUrl: { Value: !GetAtt WebUrl.FunctionUrl }
