@@ -1,4 +1,4 @@
-// Runs after `vite build`. Writes per-route static HTML (GitHub Pages serves
+// Runs after `vite build`. Writes per-route static HTML (Vercel serves
 // /<route>/index.html with HTTP 200), 404.html, sitemap.xml and robots.txt.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";

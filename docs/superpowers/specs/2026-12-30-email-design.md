@@ -73,7 +73,7 @@ Where the server runs:
 
 ## How it works
 
-The public site stays on GitHub Pages and the database stays on Firebase's free plan. A new `server/` folder holds AWS Lambda
+The public site is on Vercel (moved from GitHub Pages on 2026-12-30; pushing to `main` publishes it) and the database stays on Firebase's free plan. A new `server/` folder holds AWS Lambda
 functions in `us-east-2`, the only region Luca's AWS account can use. Every function the admin calls checks the person's Google sign-in token, then that they are an active
 entry in `admins`, the same test `firestore.rules` uses.
 
